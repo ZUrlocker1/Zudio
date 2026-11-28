@@ -574,7 +574,9 @@ the bass, and no riff note is above A5, where the trumpet turns shrill (2026-11-
   (cut from the transcription's four on 2026-11-27) of call and response, almost all repeated
   notes: one pitch three times then a step down twice, a leap to a repeated high note that falls
   away, and a drop to the bottom that is held. At most one statement
-  in a groove section, never in two sections running, three a song at the most
+  in a groove section, never in two sections running, three a song at the most, and at least
+  two when the song has two groove sections or more (2026-11-28; at 60% a section a two-section
+  song held a single riff in 64% of songs)
 - `CHL-TEXT-004` Cantaloop Parallel Riff — the three-horn hook in *Cantaloop*. Hits on steps 2,
   5, 8 and 10 (3+3+2+2) on one pitch, the last a step up; the second bar answers a fifth lower;
   two bars of that, the hook and its answer, in 80% of statements; 15% add one high note on step 6
@@ -606,6 +608,13 @@ never absent. Regenerating a lead does not redo the Texture; regenerate the Text
 A song with no room for a riff (too short, or every bar taken by a crash or turnaround) plays the
 stabs instead, so the track is never absent. Sources: the MIDI files of the two songs, trumpet
 tracks, read 2026-11-27.
+
+A riff song also plays one to three short stabs (30/40/30), so the section is heard punching as
+well as playing lines (Zack, 2026-11-28). Each is a whole Punctuation stab figure on a drum crash
+inside a groove section, at least four bars from any riff note, spread across the song. They are
+drawn on a side stream, so the breakdown answer and turnaround stabs that follow are unmoved. A
+song can get fewer when the leads or the riffs leave no crash clear: in 20 songs from seed 5001,
+4 of 16 riff songs ended up with one short stab in all.
 
 The stabs read the finished drum track, so they land with the crashes. Either rule also answers
 the harmonic drone and groove pocket, and 55% of songs mark each turnaround with a stab.

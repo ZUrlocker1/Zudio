@@ -244,8 +244,10 @@ import Foundation
         for s in Self.sohoSongs() {
             guard ["CHL-TEXT-001", "CHL-TEXT-003", "CHL-TEXT-004"].contains(where: { Self.uses(s, $0) })
             else { continue }
-            // The breakdown horns and the turnaround stabs are separate figures on this track.
-            let skip = Self.bridgeBars(s).union(Self.turnaroundBars(s))
+            // The breakdown horns, the turnaround stabs and the crash stabs a riff song also
+            // plays (2026-11-28) are separate figures on this track. Riff slots avoid crash bars.
+            let crashBars = Set(ChillSohoTextureGenerator.CrashPoints(s.trackEvents[kTrackDrums]).steps.map { $0 / 16 })
+            let skip = Self.bridgeBars(s).union(Self.turnaroundBars(s)).union(crashBars)
             let ev = s.trackEvents[kTrackTexture].filter { !skip.contains($0.stepIndex / 16) }
             let bars = Set(ev.map { $0.stepIndex / 16 })
             #expect(bars.count * 3 <= s.frame.totalBars, "riff fills \(bars.count) of \(s.frame.totalBars) bars")

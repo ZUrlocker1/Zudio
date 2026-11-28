@@ -67,6 +67,9 @@ struct ChillSohoTextureGenerator {
         if events.isEmpty && pick != 1 {
             ruleID = "CHL-TEXT-002"
             events = stabs(&rng, around: lead)
+        } else if pick != 1 {
+            events += riffSongStabs(riffs: events, structure: structure, crashes: crashes, stabs: stabs,
+                                    lead: lead, rng: rng)
         }
         // The horns answer a harmonic drone, a groove pocket or a Duo whichever rule is running.
         // Without them the drone is the one Soho break with no voice at all — bass and pads hold,
@@ -100,6 +103,47 @@ struct ChillSohoTextureGenerator {
             longest[key] = ev
         }
         return longest.values.sorted { ($0.stepIndex, $0.note) < ($1.stepIndex, $1.note) }
+    }
+
+    // MARK: - Stabs in a riff song
+
+    /// One to three short stab figures in a song whose horns play riffs, so the section is heard
+    /// punching as well as playing lines (Zack, 2026-11-28). Each is a whole figure from the
+    /// Punctuation stabs (a 2- or 3-note chord struck one to three times) on a drum crash in a
+    /// groove section, at
+    /// least four bars from any riff note, spread across the song. Crashes only, not the phrase
+    /// pickups: riff slots are clear of every crash bar, so the two never share a bar.
+    ///
+    /// Drawn on a side stream seeded from a copy of `rng`, so the main stream, and with it the
+    /// breakdown answer and turnaround stabs that follow, is exactly where it was.
+    private static func riffSongStabs(riffs: [MIDIEvent], structure: SongStructure, crashes: CrashPoints,
+                                      stabs: (inout SeededRNG, LeadOccupancy) -> [MIDIEvent],
+                                      lead: LeadOccupancy,
+                                      rng: SeededRNG) -> [MIDIEvent] {
+        var copy = rng
+        var side = SeededRNG(seed: copy.next() ^ 0x5AB5_7AB5_0000_0001)
+        let riffBars = Set(riffs.map { $0.stepIndex / 16 })
+        // Split the stabs into figures: a figure never runs past eight sixteenths.
+        var figures: [[MIDIEvent]] = []
+        for ev in stabs(&side, lead) {
+            if let last = figures.last?.last, ev.stepIndex - last.stepIndex <= 8 {
+                figures[figures.count - 1].append(ev)
+            } else {
+                figures.append([ev])
+            }
+        }
+        let crashSteps = Set(crashes.steps)
+        let clear = figures.filter { fig in
+            let bar = fig[0].stepIndex / 16
+            // Inside the groove, never in the intro: a cold start's crash in bar 0 left a lone
+            // one-step blip before the band came in.
+            guard crashSteps.contains(fig[0].stepIndex), bar > 0,
+                  structure.sections.contains(where: { ($0.label == .A || $0.label == .B)
+                      && $0.startBar <= bar && bar < $0.endBar }) else { return false }
+            return !riffBars.contains { abs($0 - bar) < 4 }
+        }
+        let want = 1 + side.weightedPick([0.30, 0.40, 0.30])
+        return spread(Array(clear.indices), want: want).flatMap { clear[$0] }
     }
 
     // MARK: - Horns on a turnaround
@@ -894,6 +938,15 @@ struct ChillSohoTextureGenerator {
             if rng.nextDouble() < 0.6 { chosen.append(s) }
         }
         if chosen.isEmpty, let s = sections.first { chosen = [s] }
+        // A song with two groove sections or more gets at least two statements. At 60% a section,
+        // a two-section song held a single riff in 64% of songs (Zack, 2026-11-28). The second goes to the last section not next to the first, or to
+        // any other one when every section is. No draw, so later draws are unmoved.
+        if sections.count >= 2 && chosen.count < 2, let have = chosen.first {
+            let rest = sections.filter { $0 != have }
+            if let extra = rest.last(where: { abs($0 - have) > 1 }) ?? rest.last {
+                chosen = (chosen + [extra]).sorted()
+            }
+        }
         let rules = RiffRules(allowed: RiffTransform.allCases, allowSecond: true, registerShifts: [-1, 1],
                               contourOK: { $0.length < 6 })
         let spots: [(bar: Int, alts: [Int])] = chosen.map { s in
