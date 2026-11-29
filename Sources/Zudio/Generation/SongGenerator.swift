@@ -3713,7 +3713,7 @@ struct SongGenerator {
         case "MOT-DRUM-010": return "Machine Step"
         case "MOT-DRUM-011": return "Light Four"
         case "MOT-DRUM-012": return "Sparse Fills"
-        case "MOT-DRUM-013": return "Sequenced Timekeeper"
+        case "MOT-DRUM-013": return "Kling Klang"
         case "MOT-DRUM-014": return "Sparse Accents"
         default:             return ruleID
         }

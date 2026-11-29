@@ -76,7 +76,7 @@ struct ChillSohoTextureGenerator {
         // drums tick, and the rhythm part and both leads are out — which is why it sounded like
         // base Chill (Zack, 2026-10-11).
         if [.harmonicDrone, .groovePocket, .sohoDuo].contains(breakdownStyle) {
-            events += breakdownAnswer(structure: structure, style: breakdownStyle,
+            events += breakdownAnswer(frame: frame, structure: structure, style: breakdownStyle,
                                       taken: Set(events.map(\.stepIndex)), lead: lead, rng: &rng)
         }
         // Rather over half of songs mark their turnarounds with a horn, announcing the chord
@@ -187,71 +187,135 @@ struct ChillSohoTextureGenerator {
     ///
     /// - **Harmonic drone**: a soft pair of notes on the downbeat of every other bar, voiced low
     ///   so they sit under the pads rather than announcing themselves — the section is still
-    ///   about space — then a single short note on the last bar's fourth beat, into the return
+    ///   about space — then a short two-note stab on the last bar's fourth beat, into the return
     /// - **Groove pocket**: nothing until the last three bars, then a rising figure — one hit,
-    ///   two, then three — doubling the escalation the rhythm part already plays there, so the
-    ///   section winds up into the groove instead of merely stopping
+    ///   two, then three, the last bar's three closing up onto beat 3, beat 4 and the "and" of 4
+    ///   — over the escalation the rhythm part plays there, so the section winds up into the
+    ///   groove instead of merely stopping. The volume climbs hit by hit, not only bar by bar
     /// - **Duo**: a soft held two-note chord every four bars from the third, and a stab with the
     ///   snare pickup on the last bar's fourth beat
     ///
+    /// Every one of these is a run of hits into a return, and every run climbs: no two hits in a
+    /// row share a voicing, each hit sits higher in its chord than the last, and the run lands on
+    /// the return's downbeat, kept under a lead that comes in there
+    /// (Zack, 2026-11-29). A pocket sitting on one chord struck the same C4 and F4 six times,
+    /// louder and busier but flat. See `climbPairs` and `landing`.
+    ///
     /// Designed rather than measured: no reference song has a section of any of these kinds.
-    private static func breakdownAnswer(structure: SongStructure, style: ChillBreakdownStyle,
+    private static func breakdownAnswer(frame: GlobalMusicalFrame, structure: SongStructure,
+                                        style: ChillBreakdownStyle,
                                         taken: Set<Int>, lead: LeadOccupancy,
                                         rng: inout SeededRNG) -> [MIDIEvent] {
         var events: [MIDIEvent] = []
-        func hits(_ bar: Int, _ steps: [Int], _ lo: Int, _ hi: Int, _ vel: UInt8, _ dur: Int) {
-            guard let c = structure.chordWindow(atBar: bar) else { return }
-            let pool = notes(c.chordTones, lo, hi)
-            guard pool.count >= 2 else { return }
-            // Never on a step the texture rule already sounds on — two figures at one instant
-            // with different lengths is the staggered chord this track avoids.
-            // The lowest tone and the middle one, but never a semitone apart (the 7th and root
-            // of a maj7 can sit side by side): the upper note is at least a minor third up.
-            let upper = pool.first { $0 - pool[0] >= 3 && $0 >= pool[pool.count / 2] }
-                ?? pool.first { $0 - pool[0] >= 3 }
-            guard let upper else { return }
-            var unit: [MIDIEvent] = []
-            for step in steps where !taken.contains(bar * 16 + step) {
-                for n in [pool[0], upper] {
-                    unit.append(MIDIEvent(stepIndex: bar * 16 + step, note: UInt8(n),
-                                          velocity: vel, durationSteps: dur))
-                }
-            }
-            if lead.fits(unit) { events += unit }
-        }
-
         for section in structure.sections where section.label == .bridge {
             let last = section.endBar - 1
             guard last >= section.startBar else { continue }
-            if style == .sohoDuo {
+            // The run, in order: bar, step, velocity, length. Its register: the drone sits low.
+            var run: [(bar: Int, step: Int, vel: UInt8, dur: Int)] = []
+            var lo = 58, hi = 72
+            var landingVel = rng.velocity(64, 8)
+            switch style {
+            case .sohoDuo:
                 // The Duo: Rhythm and Bass alone was too bare (Zack, 2026-10-15), so the horns
                 // reply sparingly — a soft two-note held chord on the duo's third bar and every
                 // four bars after, letting the two players establish first, then a short stab on
                 // beat 4 of the last bar with the snare pickup into the return.
                 for bar in stride(from: section.startBar + 2, to: last, by: 4) {
-                    hits(bar, [0], 58, 71, rng.velocity(48, 8), 10 + rng.nextInt(upperBound: 5))
+                    run.append((bar, 0, rng.velocity(48, 8), 10 + rng.nextInt(upperBound: 5)))
                 }
-                hits(last, [12], 58, 71, rng.velocity(62, 8), 2)
-                continue
-            }
-            if style == .groovePocket {
-                // The last three bars only, rising: 1 hit, 2, then 3.
-                let figure: [[Int]] = [[8], [8, 12], [4, 8, 12]]
+                run.append((last, 12, rng.velocity(62, 8), 2))
+            case .groovePocket:
+                // The last three bars only, rising: 1 hit, 2, then 3. The last bar's hits close
+                // up (beat 3, beat 4, the "and" of 4) so the gaps shrink into the downbeat, and
+                // each hit is louder than the one before, ending on the loudest note of the break.
+                let figure: [[Int]] = [[8], [8, 12], [8, 12, 14]]
+                let ramp = [66, 72, 76, 80, 86, 94]
+                var k = 0
                 for (i, steps) in figure.enumerated() {
                     let bar = last - (figure.count - 1 - i)
-                    guard bar >= section.startBar else { continue }
-                    hits(bar, steps, 58, 71, rng.velocity(64 + i * 6, 10), 2)
+                    for step in steps {
+                        defer { k += 1 }
+                        guard bar >= section.startBar else { continue }
+                        run.append((bar, step, rng.velocity(ramp[k] - 2, 5), 2))
+                    }
                 }
-                continue
+                landingVel = rng.velocity(88, 6)
+            default:
+                lo = 56; hi = 70
+                for bar in stride(from: section.startBar, to: section.endBar, by: 2) {
+                    run.append((bar, 0, rng.velocity(46, 10), 4 + rng.nextInt(upperBound: 5)))
+                }
+                // The way out: a short two-note stab on beat 4 of the last bar, into the return.
+                // It was a single note, which on one horn reads as one player (Zack, 2026-11-27).
+                run.append((last, 12, rng.velocity(60, 10), 2))
             }
-            for bar in stride(from: section.startBar, to: section.endBar, by: 2) {
-                hits(bar, [0], 56, 68, rng.velocity(46, 10), 4 + rng.nextInt(upperBound: 5))
+
+            // Each hit takes the pair at its place along the climb: the first hit the lowest
+            // pair, the last the highest, evenly between. A pair is struck only off the steps the
+            // texture rule already sounds on (two figures at one instant with different lengths
+            // is the staggered chord this track avoids) and only where it keeps off the leads.
+            var top = 0
+            for (i, h) in run.enumerated() where !taken.contains(h.bar * 16 + h.step) {
+                guard let c = structure.chordWindow(atBar: h.bar) else { continue }
+                let pairs = climbPairs(c, frame: frame, lo, hi)
+                guard !pairs.isEmpty else { continue }
+                let at = run.count > 1
+                    ? Int((Double(i) * Double(pairs.count - 1) / Double(run.count - 1)).rounded())
+                    : pairs.count - 1
+                let unit = pairs[at].map {
+                    MIDIEvent(stepIndex: h.bar * 16 + h.step, note: UInt8($0),
+                              velocity: h.vel, durationSteps: h.dur)
+                }
+                if lead.fits(unit) { events += unit; top = pairs[at][1] }
             }
-            // The way out: a short two-note stab on beat 4 of the last bar, into the return. It
-            // was a single note, which on one horn reads as one player (Zack, 2026-11-27).
-            hits(last, [12], 58, 71, rng.velocity(60, 10), 2)
+
+            // The landing: the return's downbeat, with the crash. A sus chord's 4th falls to the
+            // 3rd here, the release the climb was building to.
+            let back = section.endBar
+            guard top > 0, !taken.contains(back * 16),
+                  let c = structure.chordWindow(atBar: back),
+                  let voiced = landing(c, frame: frame, under: top, leadLow: lead.lowest(back * 16, 3))
+            else { continue }
+            events += voiced.map {
+                MIDIEvent(stepIndex: back * 16, note: UInt8($0), velocity: landingVel, durationSteps: 3)
+            }
         }
         return events
+    }
+
+    /// Two-note voicings of a chord for a climbing run, lowest first: every pair of chord tones in
+    /// `lo...hi` a minor third to a major sixth apart, ordered by top note, then bottom. The chord's
+    /// minor 7th joins when the scale has it, so a chord of three tones (a sus4: root, 4th, 5th)
+    /// still has rungs enough that six hits never repeat a voicing.
+    private static func climbPairs(_ c: ChordWindow, frame: GlobalMusicalFrame,
+                                   _ lo: Int, _ hi: Int) -> [[Int]] {
+        let root = (keySemitone(frame.key) + degreeSemitone(c.chordRoot)) % 12
+        var pcs = c.chordTones
+        if c.scaleTensions.contains((root + 10) % 12) { pcs.insert((root + 10) % 12) }
+        let pool = notes(pcs, lo, hi)
+        var pairs: [[Int]] = []
+        for (i, a) in pool.enumerated() {
+            for b in pool[(i + 1)...] where (3...9).contains(b - a) { pairs.append([a, b]) }
+        }
+        return pairs.sorted { ($0[1], $0[0]) < ($1[1], $1[0]) }
+    }
+
+    /// The landing chord on a return: the chord's 3rd, a tone between and the highest chord tone
+    /// at or under the run's last top note, so the climb arrives rather than drops away. Kept a
+    /// minor third under a lead sounding there; nil when fewer than two notes fit.
+    private static func landing(_ c: ChordWindow, frame: GlobalMusicalFrame,
+                                under top: Int, leadLow: Int?) -> [Int]? {
+        let ceiling = Swift.min(top, (leadLow ?? 128) - 3)
+        guard ceiling >= 61 else { return nil }
+        let pool = notes(c.chordTones, 58, ceiling)
+        guard let high = pool.last else { return nil }
+        let root = (keySemitone(frame.key) + degreeSemitone(c.chordRoot)) % 12
+        let thirdPC = c.chordType.third.map { (root + $0) % 12 }
+        let low = pool.last { $0 <= high - 3 && ($0 % 12) == thirdPC }
+            ?? pool.last { $0 <= high - 3 }
+        guard let low else { return nil }
+        let mid = pool.last { $0 >= low + 3 && $0 <= high - 3 }
+        return [low, mid, high].compactMap { $0 }
     }
 
     // MARK: - Stab voicings
@@ -340,11 +404,25 @@ struct ChillSohoTextureGenerator {
     /// never play over it (Zack, 2026-11-27).
     struct LeadOccupancy {
         let steps: Set<Int>
+        /// The lowest lead note sounding at each step.
+        let low: [Int: Int]
 
         init(_ events: [MIDIEvent]) {
             var s = Set<Int>()
-            for e in events { for i in 0..<Swift.max(1, e.durationSteps) { s.insert(e.stepIndex + i) } }
+            var l: [Int: Int] = [:]
+            for e in events {
+                for i in 0..<Swift.max(1, e.durationSteps) {
+                    s.insert(e.stepIndex + i)
+                    l[e.stepIndex + i] = Swift.min(l[e.stepIndex + i] ?? 128, Int(e.note))
+                }
+            }
             steps = s
+            low = l
+        }
+
+        /// The lowest lead note sounding in `length` steps from `step`, nil when no lead does.
+        func lowest(_ step: Int, _ length: Int) -> Int? {
+            (step..<(step + length)).compactMap { low[$0] }.min()
         }
 
         /// How many of the figure's onsets (a chord is one) sound while a lead does.

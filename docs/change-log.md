@@ -1,5 +1,12 @@
 # Zudio Change Log
 
+## V 3.5 (Build 140)
+
+**Submitted to the App Store for December 1 with improved Chill horns.**
+
+- **Chill Soho break horns build** — (2026-11-29, build 140) The horns coming out of a groove pocket, harmonic drone or Duo break now climb instead of repeating one chord: every hit is voiced higher than the last, the pocket's last three hits close up onto beat 3, beat 4 and the "and" of 4, and the run lands on the return's downbeat, where a sus4 resolves to its 3rd.
+
+
 ## V 3.5 (Build 139)
 
 **Final release candidate for the App Store, due December 1, with the new Motorik Lock on 8% of Motorik songs.** The 2026-11-27 Mac DMG is build 139: Motorik Lock, the livelier Root Anchor and Hallogallo lock basses, Ambient Zen, base Ambient, the Ambient filter tides, the export-matches-playback work and the Chill bass slides are in, with the Ambient mix back at Piano 22 / base 23 / Zen 55. No further changes are planned before submission.

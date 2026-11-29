@@ -265,7 +265,7 @@ The corpus splits percussion cleanly into two tiers: one near-continuous timekee
 Every voice is a **single pitch** with `cell 2` — an every-other-step figure. The two rules are
 "with a timekeeper" and "without one".
 
-**MOT-DRUM-013 "Sequenced Timekeeper"** — one dense voice plus sparse accents.
+**MOT-DRUM-013 "Kling Klang"** — one dense voice plus sparse accents. Named for Kraftwerk's studio and for "Klingklang" on *Kraftwerk 2*, their first track on a rhythm box (renamed from Sequenced Timekeeper 2026-11-29).
 
 *Implementation.* Four independent single-pitch voices, each on a fixed step set repeated
 identically every bar:
@@ -291,7 +291,7 @@ the hi-hat gradient that gives normal Motorik its human groove stays out.
 
 *Implementation note.* Both rules bypass `DrumGenerator`'s bar loop, which would otherwise add
 section crashes and intro/outro variants; `DrumVariationEngine` runs in its restricted sync
-form. Measured output: Sequenced Timekeeper 13 hits/bar (3.25 notes/beat against a ~3.3 target)
+form. Measured output: Kling Klang 13 hits/bar (3.25 notes/beat against a ~3.3 target)
 on 4 pitches; Sparse Accents ~0.6 notes/beat on 3 pitches.
 
 **MOT-DRUM-014 "Sparse Accents"** — no timekeeper at all.
@@ -566,7 +566,7 @@ boundaries rather than randomly. Register 52–82. `durationSteps: 4...8`, veloc
 
 Every track with more than one option needs a split. These are the weights:
 
-- **Drums** (Rhythm Section only) — `MOT-DRUM-013` Sequenced Timekeeper 60%,
+- **Drums** (Rhythm Section only) — `MOT-DRUM-013` Kling Klang 60%,
   `MOT-DRUM-014` Sparse Accents 40%.
 - **Rhythm** (Sequence Lock, Machine Voice) — `MOT-RTHM-014` Two-Note Lock 55%,
   `MOT-RTHM-015` Paired Sequencer 45%. This draw also determines which Lead 2 partner is

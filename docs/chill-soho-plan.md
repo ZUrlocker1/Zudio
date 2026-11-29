@@ -272,6 +272,15 @@ on while the kit underneath changes.
 - **Harmonic drone** — four bars from an unresolved Isus4 that moves once, halfway: resolving to
   I (40%), lifting to IV (35%) or stepping to bVII and back (25%). Lead 1 plays through it
 - The horns answer the drone, the groove pocket and the duo, which otherwise have no voice
+- Every horn run out of a break climbs (Zack, 2026-11-29, build 140). A pocket sitting on one
+  sus4 struck the same C4+F4 six times, louder and busier but flat. Now no two hits in a row
+  share a voicing: each hit takes the next two-note chord-tone pair up the chord (a minor
+  third to a major sixth apart, the minor 7th added when the scale has it). The pocket's last
+  bar closes up to beat 3, beat 4 and the "and" of 4, its volume rises hit by hit (about 66 to
+  94), and every run lands on the return's downbeat with the crash: the chord's 3rd, a tone
+  between and a top note, where a sus4's 4th falls to the 3rd. The landing sits a minor third
+  under a lead that comes in there, and is skipped when it can't. Seeds 1 to 400: 51 of 59
+  drone, pocket and duo breaks land. The rhythm part's pocket stabs are unchanged
 
 ---
 

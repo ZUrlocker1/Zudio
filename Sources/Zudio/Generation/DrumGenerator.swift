@@ -20,7 +20,7 @@
 //            Based on Joy Division "Disorder" (1979). 8th-note hat. At high intensity (odd bars):
 //            extra syncopated kick on "and of 2" (step 6) and "and of 4" (step 14).
 //            Motorik Noir only.
-//   DRM-013: Sequenced Timekeeper — one dense single-pitch timekeeping voice (closed hat or
+//   MOT-DRUM-013: Kling Klang — one dense single-pitch timekeeping voice (closed hat or
 //            wood block) on all eight even steps, plus kick 1+3, snare on beat 3 only, and two
 //            fixed accent steps. Flat velocity 80, identical every bar, no fills. Kraftwerk
 //            sync only (Rhythm Section).
@@ -67,7 +67,7 @@ struct DrumGenerator {
         if let forced = forceRuleID {
             ruleID = forced
         } else if sync.includes(kTrackDrums) {
-            // Kraftwerk sync: Sequenced Timekeeper 60% / Sparse Accents 40%.
+            // Kraftwerk sync: Kling Klang 60% / Sparse Accents 40%.
             ruleID = rng.weightedPick([0.60, 0.40]) == 1 ? "MOT-DRUM-014" : "MOT-DRUM-013"
         } else if noirVariation {
             // Noir: Classic, Open Pocket, Ride, Albatross, Annalisa, Inverted Beat, Tribal.

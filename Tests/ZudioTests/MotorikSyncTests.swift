@@ -160,7 +160,7 @@ import Foundation
     /// two-pitch-class sequencer is the incoherence the whole sync design exists to prevent.
     @Test func syncTracksDrawKraftwerkRules() throws {
         let kraftwerk: [Int: [String]] = [
-            kTrackDrums:   ["Sequenced Timekeeper", "Sparse Accents"],
+            kTrackDrums:   ["Kling Klang", "Sparse Accents"],
             kTrackRhythm:  ["Two-Note Lock", "Paired Sequencer"],
             kTrackLead1:   ["Short Statement", "Long Run", "Model riff", "Tour de France riff", "Radioactive riff"],
             kTrackTexture: ["Wide Scatter", "Sparse Punctuation"],
@@ -303,7 +303,7 @@ import Foundation
         }
     }
 
-    /// The Sequenced Timekeeper is accented rather than flat, so eight hits a bar read as a
+    /// Kling Klang is accented rather than flat, so eight hits a bar read as a
     /// pulse instead of a drone. The corpus measures flat velocity, but the Evidence Base lists
     /// that as an artefact of the fan transcriptions, and a step sequencer has per-step accents.
     @Test func sequencedTimekeeperIsAccented() throws {
@@ -311,7 +311,7 @@ import Foundation
         for seed in UInt64(1)...600 {
             let s = SongGenerator.generate(seed: seed, style: .motorik)
             guard s.motorikSync.includes(kTrackDrums),
-                  s.generationLog.contains(where: { $0.description == "Sequenced Timekeeper" }) else { continue }
+                  s.generationLog.contains(where: { $0.description == "Kling Klang" }) else { continue }
             checked += 1
             // Timekeeping runs on the hats; beats must be louder than the "and" steps.
             let hats = s.trackEvents[kTrackDrums].filter { $0.note == 42 || $0.note == 44 }
