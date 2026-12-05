@@ -54,6 +54,10 @@ final class PlaybackEngine: ObservableObject {
     // Buffer flushed into activeVisualizerNotes at most 12×/sec — collapses append+prune
     // into one @Published mutation per frame, reducing AppKit layout scans at step rate.
     private var pendingVisualizerNotes: [VisualizerNote] = []
+    // Arpeggio runs for the orb x offset: last spawn time and position in the run, per track.
+    private var orbRunLast = [Date](repeating: .distantPast, count: kTrackCount)
+    private var orbRunIndex = [Int](repeating: 0, count: kTrackCount)
+    private static let orbRunSlots: [Double] = [1, -1, 2, -2]
     private var lastVisualizerFlush: Date = .distantPast
 
     // MARK: - Playhead clock
@@ -1071,11 +1075,35 @@ final class PlaybackEngine: ObservableObject {
             // firing separately on every step — eliminates AppKit layout scans at step rate.
             if !noteOns.isEmpty {
                 let now = Date()
-                self.pendingVisualizerNotes.append(contentsOf: noteOns.map { (trackIdx, ev) in
-                    VisualizerNote(trackIndex: trackIdx, note: ev.note,
-                                   velocity: ev.velocity, birthDate: now,
-                                   durationSteps: ev.durationSteps,
-                                   noteDurationSecs: Double(ev.durationSteps) * sps)
+                // Notes starting together on one track get a horizontal slot (low pitch left) so
+                // stacked orbs do not sit on top of each other. Computed once here, not per frame.
+                self.pendingVisualizerNotes.append(contentsOf: noteOns.enumerated().map { (i, pair) in
+                    let (trackIdx, ev) = pair
+                    var same = 0, rank = 0
+                    for (j, other) in noteOns.enumerated() where other.0 == trackIdx {
+                        same += 1
+                        if other.1.note < ev.note || (other.1.note == ev.note && j < i) { rank += 1 }
+                    }
+                    var vn = VisualizerNote(trackIndex: trackIdx, note: ev.note,
+                                            velocity: ev.velocity, birthDate: now,
+                                            durationSteps: ev.durationSteps,
+                                            noteDurationSecs: Double(ev.durationSteps) * sps)
+                    if same > 1 {
+                        vn.xSlot = Double(rank) - Double(same - 1) / 2.0
+                    } else if trackIdx == kTrackPads || trackIdx == kTrackRhythm {
+                        // Single notes arriving within 4 steps of the last one on this track form a
+                        // run (an arpeggio) and zigzag sideways; a longer gap starts a new run.
+                        if now.timeIntervalSince(self.orbRunLast[trackIdx]) <= 4.0 * sps {
+                            self.orbRunIndex[trackIdx] += 1
+                        } else {
+                            self.orbRunIndex[trackIdx] = 0
+                        }
+                        self.orbRunLast[trackIdx] = now
+                        // The first note of a run stays centred until a second one joins it.
+                        let k = self.orbRunIndex[trackIdx]
+                        vn.xSlot = k == 0 ? 0 : Self.orbRunSlots[(k - 1) % Self.orbRunSlots.count]
+                    }
+                    return vn
                 })
             }
             let flushNow = Date()
@@ -1560,9 +1588,9 @@ final class PlaybackEngine: ObservableObject {
             } else if trackIndex == kTrackRhythm && chillPadsMode && program == 4 {
                 vol = 1.3    // Rhodes runs soft in GM — boost for Chill rhythm presence
             } else if trackIndex == kTrackRhythm && chillPadsMode && program == 5 {
-                vol = 0.48   // Wurlitzer runs hot on Chill rhythm — pull back
+                vol = 0.40   // Wurlitzer runs hot on Chill rhythm — pull back (0.48 until 2026-12-05, Zack: about 1.5 dB lower)
             } else if trackIndex == kTrackRhythm && chillPadsMode && program == 17 {
-                vol = 0.50   // B3 Organ runs hot on Chill rhythm — pull back more
+                vol = 0.42   // B3 Organ runs hot on Chill rhythm — pull back more (0.50 until 2026-12-05, Zack: about 1.5 dB lower)
             } else if trackIndex == kTrackRhythm && chillPadsMode && program == 16 {
                 vol = 0.55   // Perc Organ runs hot on Chill rhythm — pull back
             } else if trackIndex == kTrackRhythm && chillPadsMode && program == 18 {

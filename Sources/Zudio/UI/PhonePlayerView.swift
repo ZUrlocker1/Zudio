@@ -1021,7 +1021,8 @@ struct CanvasGestureView: UIViewRepresentable {
             }
         }
 
-        private func trackHome(trackIndex: Int, wallTime: Double) -> (x: Double, y: Double) {
+        private func trackHome(trackIndex: Int, wallTime wallTimeRaw: Double) -> (x: Double, y: Double) {
+            let wallTime = wallTimeRaw * visualizerDriftSpeed(trackIndex)
             switch trackIndex {
             case kTrackLead1:
                 return (0.30 + sin(wallTime * 0.196 + 0.0) * 0.22,
@@ -1053,7 +1054,7 @@ struct CanvasGestureView: UIViewRepresentable {
             let wallTime = now.timeIntervalSinceReferenceDate
             let (homeX, homeY) = trackHome(trackIndex: orb.trackIndex, wallTime: wallTime)
             let pitchNorm   = clamp((Double(orb.note) - 36.0) / 60.0, 0.0, 1.0)
-            let pitchOffset = (0.5 - pitchNorm) * (orb.trackIndex == kTrackDrums ? 0.34 : 0.40)
+            let pitchOffset = (0.5 - pitchNorm) * (orb.trackIndex == kTrackDrums ? 0.24 : 0.40)
             let (driftX, driftY): (Double, Double)
             switch orb.trackIndex {
             case kTrackPads:
@@ -1069,7 +1070,7 @@ struct CanvasGestureView: UIViewRepresentable {
                 driftX = (Double(orb.note % 7) - 3.0) * 0.03 * age * 10.0
                 driftY = (Double(orb.velocity % 5) - 2.0) * 0.02 * age * 8.0 - age * 3.0
             }
-            let x = size.width  * clamp(homeX + driftX / size.width,  0.02, 0.98)
+            let x = size.width  * clamp(homeX + (driftX + orb.xSlot * orbRadius(orb)) / size.width,  0.02, 0.98)
             let y = size.height * clamp(homeY + pitchOffset + driftY / size.height, 0.06, 0.94)
             return CGPoint(x: x, y: y)
         }

@@ -492,7 +492,7 @@ struct VisualizerView: View {
     private func orbPos(orb: VisualizerNote, age: Double, size: CGSize,
                         hx: Double, hy: Double) -> CGPoint {
         let pitchNorm   = clamp((Double(orb.note) - 36.0) / 60.0, 0.0, 1.0)
-        let pitchOffset = (0.5 - pitchNorm) * (orb.trackIndex == kTrackDrums ? 0.34 : 0.40)
+        let pitchOffset = (0.5 - pitchNorm) * (orb.trackIndex == kTrackDrums ? 0.24 : 0.40)
         let (driftX, driftY): (Double, Double)
         switch orb.trackIndex {
         case kTrackPads:
@@ -508,7 +508,7 @@ struct VisualizerView: View {
             driftX = (Double(orb.note % 7) - 3.0) * 0.03 * age * 10.0
             driftY = (Double(orb.velocity % 5) - 2.0) * 0.02 * age * 8.0 - age * 3.0
         }
-        let x = size.width  * clamp(hx + driftX / size.width,  0.02, 0.98)
+        let x = size.width  * clamp(hx + (driftX + orb.xSlot * orbRadius(orb)) / size.width,  0.02, 0.98)
         let y = size.height * clamp(hy + pitchOffset + driftY / size.height, 0.06, 0.94)
         return CGPoint(x: x, y: y)
     }
@@ -529,7 +529,8 @@ struct VisualizerView: View {
 
     /// Each track's anchor drifts in its own direction on a ~25-60s timescale.
     /// Uses two independent sin/cos oscillations on X and Y so the path never repeats quickly.
-    func trackHome(trackIndex: Int, wallTime: Double) -> (x: Double, y: Double) {
+    func trackHome(trackIndex: Int, wallTime wallTimeRaw: Double) -> (x: Double, y: Double) {
+        let wallTime = wallTimeRaw * visualizerDriftSpeed(trackIndex)
         switch trackIndex {
         case kTrackLead1:   // ~32s X, ~43s Y — upper-mid area
             return (0.30 + sin(wallTime * 0.196 + 0.0) * 0.22,
@@ -565,7 +566,7 @@ struct VisualizerView: View {
 
         // Pitch adds ±15% vertical offset around home (high pitch = up)
         let pitchNorm   = clamp((Double(orb.note) - 36.0) / 60.0, 0.0, 1.0)
-        let pitchOffset = (0.5 - pitchNorm) * (orb.trackIndex == kTrackDrums ? 0.34 : 0.40)
+        let pitchOffset = (0.5 - pitchNorm) * (orb.trackIndex == kTrackDrums ? 0.24 : 0.40)
 
         // Per-track age drift personality
         let (driftX, driftY): (Double, Double)
@@ -584,7 +585,7 @@ struct VisualizerView: View {
             driftY = (Double(orb.velocity % 5) - 2.0) * 0.02 * age * 8.0 - age * 3.0
         }
 
-        let x = size.width  * clamp(homeX + driftX / size.width,  0.02, 0.98)
+        let x = size.width  * clamp(homeX + (driftX + orb.xSlot * orbRadius(orb)) / size.width,  0.02, 0.98)
         let y = size.height * clamp(homeY + pitchOffset + driftY / size.height, 0.06, 0.94)
         return CGPoint(x: x, y: y)
     }
@@ -696,7 +697,8 @@ private struct MacVisualizerGestureView: NSViewRepresentable {
             default:    return base * 2.2
             }
         }
-        private func trackHome(_ idx: Int, wallTime: Double) -> (Double, Double) {
+        private func trackHome(_ idx: Int, wallTime wallTimeRaw: Double) -> (Double, Double) {
+            let wallTime = wallTimeRaw * visualizerDriftSpeed(idx)
             switch idx {
             case kTrackLead1:   return (0.30 + sin(wallTime*0.196+0.0)*0.22, 0.30 + cos(wallTime*0.146+1.2)*0.18)
             case kTrackLead2:   return (0.70 + sin(wallTime*0.173+2.1)*0.20, 0.35 + cos(wallTime*0.239+0.8)*0.17)
@@ -712,7 +714,7 @@ private struct MacVisualizerGestureView: NSViewRepresentable {
             let wt = now.timeIntervalSinceReferenceDate
             let (homeX, homeY) = trackHome(orb.trackIndex, wallTime: wt)
             let pitchNorm   = max(0, min((Double(orb.note) - 36.0) / 60.0, 1.0))
-            let pitchOffset = (0.5 - pitchNorm) * (orb.trackIndex == kTrackDrums ? 0.34 : 0.40)
+            let pitchOffset = (0.5 - pitchNorm) * (orb.trackIndex == kTrackDrums ? 0.24 : 0.40)
             let (driftX, driftY): (Double, Double)
             switch orb.trackIndex {
             case kTrackPads:    driftX = sin(Double(orb.note % 7) * 0.9) * age * 5.0
@@ -724,7 +726,7 @@ private struct MacVisualizerGestureView: NSViewRepresentable {
             default:            driftX = (Double(orb.note % 7) - 3.0) * 0.03 * age * 10.0
                                 driftY = (Double(orb.velocity % 5) - 2.0) * 0.02 * age * 8.0 - age * 3.0
             }
-            let x = size.width  * max(0.02, min(homeX + driftX / size.width,  0.98))
+            let x = size.width  * max(0.02, min(homeX + (driftX + orb.xSlot * orbRadius(orb)) / size.width,  0.98))
             let y = size.height * max(0.06, min(homeY + pitchOffset + driftY / size.height, 0.94))
             return CGPoint(x: x, y: y)
         }
@@ -846,3 +848,16 @@ private final class MacGestureNSView: NSView {
     }
 }
 #endif
+
+
+/// Per-track multiplier on the home-drift clock. A constant factor keeps the motion smooth.
+/// Lead 1 +25%, Lead 2 +50%, Texture +100%, Bass -25%; the rest stay at 1.0.
+func visualizerDriftSpeed(_ trackIndex: Int) -> Double {
+    switch trackIndex {
+    case kTrackLead1:   return 1.25
+    case kTrackLead2:   return 1.5
+    case kTrackTexture: return 2.0
+    case kTrackBass:    return 0.75
+    default:            return 1.0
+    }
+}

@@ -755,6 +755,9 @@ struct VisualizerNote: Identifiable, Sendable {
     let birthDate:     Date    // wall-clock spawn time
     let durationSteps: Int     // gate length → drives orb shape (comet tail, sonar ring)
     let noteDurationSecs: Double // actual gate duration in wall-clock seconds
+    /// Horizontal slot among notes starting together on the same track, centred on 0 and ordered
+    /// low to high pitch. The draw code shifts x by xSlot * radius (adjacent orbs half a diameter apart).
+    var xSlot: Double = 0
 
     /// How long the orb stays visible. Single source of truth used by both the draw loop and pruning.
     var orbLifetime: Double {
