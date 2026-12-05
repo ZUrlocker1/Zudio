@@ -1,5 +1,13 @@
 # Zudio Change Log
 
+## V 3.5 (Build 141)
+
+**Visualizer orbs start more spread out, and the style name stays in the song info row.**
+
+- **Visualizer orb starting positions** — (2026-12-05, build 141, unheard) Orbs clumped in the middle of the screen because all seven track homes sat near x 0.40 to 0.62. Each track's home now has its own horizontal lane, with the same slow wander around it, so lanes drift into each other. Old centre then new: Lead 1 0.50 then 0.30, Lead 2 0.45 then 0.70, Rhythm 0.55 then 0.80, Texture 0.40 then 0.20, Bass 0.50 then 0.38; Pads 0.50 and Drums 0.62 are unchanged. Wander amounts and the vertical homes are unchanged. The pitch spread (high notes start higher) went from plus or minus 15% of the canvas height to plus or minus 20%, and plus or minus 17% for Drums, which are not notes on a scale. The top and bottom clamp went from 2%/98% to 6%/94% so orbs no longer start or end half off screen; the side clamp is still 2%/98%. The position math is written out four times (VisualizerView draw path and `orbPosition`, the Mac hit-test in the same file, and the iPhone hit-test in PhonePlayerView), so any change must be made in all four. To revisit: the lane numbers are the first argument of each `trackHome` x line, and the spread is the `pitchOffset` multiplier (0.40 for most, 0.34 for Drums).
+
+- **Style name always shows** — (2026-12-05, build 141) The style chip (for example Kosmic Space) in the song info row disappeared when the Mac window was narrower than 800 points, though there was room. It now always shows, and a long song title truncates first. Key (950 and up) and BPM (1100 and up) are unchanged.
+
 ## V 3.5 (Build 140)
 
 **Submitted to the App Store for December 1 with improved Chill horns.**
@@ -486,3 +494,4 @@ In the source on `main` (merged 2026-11-02). Published 2026-11-03 as the 2.9 dow
 ## 1.01 (Build 113)  Minor musical improvements and bug fixes
 
 - iPhone save fix, instrument override persistence, rain/wind textures for Ambient, Chill groove pocket breakdown, evolve mode track addition.
+- Built with Claude Sonnet 4.6.

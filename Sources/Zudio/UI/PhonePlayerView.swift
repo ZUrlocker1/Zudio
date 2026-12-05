@@ -1024,22 +1024,22 @@ struct CanvasGestureView: UIViewRepresentable {
         private func trackHome(trackIndex: Int, wallTime: Double) -> (x: Double, y: Double) {
             switch trackIndex {
             case kTrackLead1:
-                return (0.50 + sin(wallTime * 0.196 + 0.0) * 0.22,
+                return (0.30 + sin(wallTime * 0.196 + 0.0) * 0.22,
                         0.30 + cos(wallTime * 0.146 + 1.2) * 0.18)
             case kTrackLead2:
-                return (0.45 + sin(wallTime * 0.173 + 2.1) * 0.20,
+                return (0.70 + sin(wallTime * 0.173 + 2.1) * 0.20,
                         0.35 + cos(wallTime * 0.239 + 0.8) * 0.17)
             case kTrackPads:
                 return (0.50 + sin(wallTime * 0.105 + 4.2) * 0.28,
                         0.48 + cos(wallTime * 0.089 + 3.5) * 0.24)
             case kTrackRhythm:
-                return (0.55 + sin(wallTime * 0.251 + 1.7) * 0.18,
+                return (0.80 + sin(wallTime * 0.251 + 1.7) * 0.18,
                         0.52 + cos(wallTime * 0.188 + 5.1) * 0.16)
             case kTrackTexture:
-                return (0.40 + sin(wallTime * 0.148 + 3.3) * 0.28,
+                return (0.20 + sin(wallTime * 0.148 + 3.3) * 0.28,
                         0.45 + cos(wallTime * 0.271 + 2.7) * 0.20)
             case kTrackBass:
-                return (0.50 + sin(wallTime * 0.120 + 5.5) * 0.24,
+                return (0.38 + sin(wallTime * 0.120 + 5.5) * 0.24,
                         0.70 + cos(wallTime * 0.201 + 4.0) * 0.12)
             case kTrackDrums:
                 return (0.62 + sin(wallTime * 0.238 + 0.5) * 0.20,
@@ -1053,7 +1053,7 @@ struct CanvasGestureView: UIViewRepresentable {
             let wallTime = now.timeIntervalSinceReferenceDate
             let (homeX, homeY) = trackHome(trackIndex: orb.trackIndex, wallTime: wallTime)
             let pitchNorm   = clamp((Double(orb.note) - 36.0) / 60.0, 0.0, 1.0)
-            let pitchOffset = (0.5 - pitchNorm) * 0.30
+            let pitchOffset = (0.5 - pitchNorm) * (orb.trackIndex == kTrackDrums ? 0.34 : 0.40)
             let (driftX, driftY): (Double, Double)
             switch orb.trackIndex {
             case kTrackPads:
@@ -1070,7 +1070,7 @@ struct CanvasGestureView: UIViewRepresentable {
                 driftY = (Double(orb.velocity % 5) - 2.0) * 0.02 * age * 8.0 - age * 3.0
             }
             let x = size.width  * clamp(homeX + driftX / size.width,  0.02, 0.98)
-            let y = size.height * clamp(homeY + pitchOffset + driftY / size.height, 0.02, 0.98)
+            let y = size.height * clamp(homeY + pitchOffset + driftY / size.height, 0.06, 0.94)
             return CGPoint(x: x, y: y)
         }
 

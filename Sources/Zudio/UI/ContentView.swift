@@ -230,7 +230,11 @@ struct ContentView: View {
                         .font(.system(size: 14, weight: .bold))
                         .foregroundStyle(.white)
                         .lineLimit(1)
-                    if contentWidth >= 800 { infoChip(song.displayStyleName) }
+                        .truncationMode(.tail)
+                    // Style chip always shows; a long title truncates before the chips do.
+                    infoChip(song.displayStyleName)
+                        .layoutPriority(1)
+                        .fixedSize()
                     if contentWidth >= 950 { infoChip("Key",    "\(song.frame.key) \(song.frame.mode.rawValue)") }
                     if contentWidth >= 1100 { infoChip("BPM",    "\(song.frame.tempo)") }
                     infoChip("Length", songLength(song))
