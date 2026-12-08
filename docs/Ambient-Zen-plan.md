@@ -21,6 +21,7 @@ Copyright (c) 2026 Zack Urlocker
 14. On the shelf
 15. Where it lives in the code
 16. Checks
+17. The Tomba rule: one drone, one track (planned)
 
 ---
 
@@ -380,3 +381,107 @@ These come back only if a listen says Zen is missing them. Details are in the ol
 - **Clash checks.** At the last full check, 200 Zen songs had no glaring clashes in the bed, no bell note 1 or 13 semitones from another track, no out-of-scale notes, no unsafe tensions, no tensions on beats 1 or 3, and no bell in the held breath. Re-run after any change to the bed or the bells; any glaring hit is a generator bug.
 - **Reload.** Regenerated tracks replay exactly on reload, in any order (checked on 40 songs).
 - **By ear.** Zack's ear decides, and the tiebreaker is his: Zen should sound more different from base Ambient, not more similar.
+
+## 17. The Tomba rule: one drone, one track (planned, nothing built)
+
+*Proposed 2026-12-08. Nothing here is built. The numbers are starting points to tune by ear.*
+
+**What it is.** A Zen rule after TOMBA-1, the evolving drone for the M-VAVE FM-1 by Pour Over (pourover; pour-over.github.io/tomba-fm1, with a manual at /tomba-fm1/manual/), itself a port of Pour Over's browser app Tomba. The rule is named Tomba, after the work, as corpus rules are named for their source. Despite the box's name it isn't FM synthesis. The sound is five sine and triangle partials in open fifths, which change slowly and one at a time, inside a long, bright room and a loud ping-pong echo. The author's words: "It never sits still. Each part drifts in level, brightness, place and pitch, and now and then one is traded for another tone of the chord." Its minimalism is the point, so a Tomba song plays one track, Pads, and every other track is empty: no bells, no bass, no Texture, no drums. We borrow Tomba's ideas and numbers, not its code.
+
+**The rule: AMB-PADS-017 Tomba Drone.** A new pad rule in AmbientZenTracks.swift. It writes notes only, like every Zen rule; when the dial picks it, the other tracks are left empty.
+- **Voicing (Tomba's OPEN FIFTH).** Five held parts on the chord root: a floor two octaves down, the root an octave down, the fifth above that, the root, and the fifth on top. At A3 that is A1, A2, E3, A3 and E4 (55, 110, 165, 220 and 330 Hz). No thirds, ever: the chord's quality is left open, which is how Tomba sounds and also keeps the clash rules of section 6 easy.
+- **Swell in.** The song opens in silence, and all five parts swell in over the first bars on the swell presets (about 5.6 s attack; Tomba's SWELL is 4 s).
+- **Morph.** Zen's chord walk supplies the roots, but only root changes count; a window with the same root doesn't move anything. On a change the drone morphs over about 20 s (Tomba's MORPH default): notes the old and new voicings share hold through the change; the others end one at a time over the first half, and the new ones enter one at a time between 15 and 65 percent of the way in. No part re-attacks while it holds; a part held over 24 bars is struck again under the others, as Slow Glide does, so no sample has to sustain for minutes.
+- **Evolve.** Every 35 to 65 s (Tomba's EVOLVE at its default 50 percent swaps about every 50 s), one of the two upper parts is traded for another tone above the root: the fifth, octave, ninth, twelfth or double octave (ratios 1.5, 2, 2.25, 3 and 4). The new note swells in as the old one fades, an 8 s crossfade. The floor and the root never move. The ninth is drawn only when the scale has a whole step above the current root (never a flat ninth, as over iii in Ionian), so it obeys section 6; it isn't used over the held breath.
+- **Weather.** Tomba re-rolls each new drone: level ±20 percent, filter ±15 percent. Here each part's velocity is drawn 48 to 70 and redrawn at each morph, and the song's base cutoff is drawn ±15 percent around the pad filter's usual value.
+- **Ending.** The held breath keeps the tonic voicing, every part ends together, and the 2-bar tail is the room ringing out. Tomba lets go over 1.5 times its swell, which the swell presets' 4.5 s release already gives.
+
+**Possible later voicings** (one per song, a dial, only if open fifths alone get samey): Tomba's FIFTHS (stacked fifths, darker filter) and LOW PAD (the voicing an octave lower, filter near closed). Tomba's CLUSTER needs two parts detuned a third of a hertz apart to beat; that is a pitch offset per voice, close to the drift ruled out in section 14, so it stays out.
+
+**Instruments.** Pads draw from a short Tomba list, chosen to sound like Tomba's 30 percent COLOR (mostly sine, a little triangle):
+- Sine Swell 40, Warm Swell 35, Glass Swell 25.
+- Sine Swell is in Zen's Texture pool today, not Pads; adding it to the Pads pool follows the four-place new-instruments checklist. It may need a gain trim against the other pads.
+- Tonewheel is the most Tomba-like on paper (an organ is built of sine partials at root, octave and fifth), but it goes on the list only after a listen for key click on a held voice.
+- Strings, Fantasia and FM Piano are left out: too much texture or attack.
+
+**The space.** Pads get their own settings in applyAmbientZenAudio when the Pads rule is AMB-PADS-017. Only existing nodes are used, so export carries them through TrackEffectSnapshot and EffectChainParityTests is not affected.
+- **Echo, near Tomba's default.** Tomba's echo is 50 percent wet, 45 percent feedback, at a dotted eighth (3/16), filtered 150 Hz to 4.5 kHz inside the loop. Zen Tomba starts at 45 percent wet, 42 percent feedback, 0.75 beats (0.51 to 0.73 s at Zen's 62 to 88 BPM; Tomba's is 500 ms at 90), and a 4.5 kHz low-pass. This is about three times the faint Zen echo of section 10, on purpose: the echo is half of Tomba's sound. Our delay has no high-pass in its loop and no left-right crossover, so it is not a true ping-pong; the auto-pan supplies the movement. Tomba's delay comes after its room; ours sits before the reverb send, so every repeat also feeds the cathedral, which adds wash.
+- **Reverb.** The large cathedral bus as now, with its 300 Hz low cut, which is Tomba's own trick: nothing under 300 Hz enters the room, so the floor and low root stay dry and clean. Pads send 75 to start. Tomba's room is 14 s; the cathedral is shorter and its length can't be set, so the heavy echo feedback has to make up some of the length.
+- **Breathing.** Tremolo at 0.05 Hz, depth 0.25, standing in for Tomba's partial breaths (9 to 37 s cycles). Auto-pan ±0.8 (Tomba's grains reach ±0.8, its voices ±0.9), one sweep about every 30 s.
+- **Filter.** The Sweep is a slow low-pass, after Tomba's FILTER knob: 0.03 Hz, between the weathered base cutoff and about 9 kHz. The filter tides of section 10 stay on.
+- **Compression.** The compressor is on but hidden, gentle (Tomba's is −14 dB threshold, 6:1, 300 ms release, +7 dB makeup), set by ear.
+- **No tape.** Tomba's TAPE (wow, flutter, dropouts) is off by default there and is drift by another name here; section 14 rules it out.
+
+**Chips (three, per the three-chip rule).** Pads: Hall, Delay, Sweep. Trem, Pan and Comp are hidden defaults. The other tracks show their usual chips but play nothing.
+
+**Where it plays.** The song is still Ambient Zen: the style name, the saved file and the chip rows say Zen, and only the rule differs (Zack, 2026-12-08). A Zen dial, rolled per song, so a regeneration keeps it. While testing it takes 50 percent of Zen songs (Zack, 2026-12-08), with the testing star on AMB-PADS-017; the release share will likely be lower, decided after a listen. The log names the rule, "AMB-PADS-017 Tomba Drone: one drone, Pads only", then the voicing, each morph and each evolve swap in plain words, e.g. "Evolve: top part E4 traded for B4 (the ninth)".
+
+**Regeneration.** Regenerating Pads redraws the weather and the evolve schedule, keeping the roots. The other tracks stay empty under regeneration and the ⚡ shuffle.
+
+**One generator, driven by a drone script.** Build AMB-PADS-017 as one function that plays a script, so the song body and both Evolve passes share it. A script is a list of targets, each a start step, a root (a scale degree of the song's key), a voicing (open fifth or stacked fifths) and a part count (3, 5 or 6), plus the evolve-swap interval in seconds and the velocity range. The generator owns all the note logic: the swell in, the morph between targets (shared notes hold, the others cross one at a time), the evolve swaps, the 24-bar re-strike and the ending. The song body builds its script from the ZenPlan's roots; each pass builds its own. Suggested home: a new file, Generation/Ambient/AmbientZenTomba.swift, holding the script type, the generator and the two pass-script builders, so the Tomba code lives in one place and AppState only branches.
+
+**Knowing a song is Tomba.** A computed property on SongState, isZenTomba, true when isAmbientZen and the Tomba dial (from AmbientZenDials.draw(seed:)) is set. It is computed, not stored, so no withXxx() copy method changes, and a reload or regeneration gives the same answer.
+
+### 17.1 Evolve on a Tomba song (decided 2026-12-08: items 1 to 8; 9 and 10 wait for a listen)
+
+Tomba Evolve follows Ambient Piano's pattern: the song still runs the normal Evolve phases (original, pass 1, pass 2, outro), but Tomba builds its own pass notes and writes its own log lines instead of regenerating Lead 1, Lead 2, Pads and Rhythm. Each pass is still a SongState spliced in by buildExtendedState, so playback is unchanged. The two passes do different things: pass 1 moves the notes, pass 2 changes the colour and density and brings the drone home.
+
+**How a join sounds.** At every pass switch, PlaybackEngine.loadAndPlay calls allNotesOff, so no note sustains across a join. Every part of the old drone releases (the swell presets' release is about 4.5 s) while every part of the new one swells in (about 5.6 s attack) from step 0 of the pass: a 5 s cross-fade, heard as one breath. So each pass strikes all its parts at its first step, and buildExtendedState's Tomba path clips anchor and pass-1 Pads notes at the join, so the piano roll and export don't show doubled notes. Check by ear that the breath isn't a dip; if it is, the fix is to strike the new parts 1 to 2 s before the join, which means writing them into the outgoing segment.
+
+**Lengths.** The ordinary non-Piano lengths in startEvolveMode: pass 1 is 32 to 40 bars and pass 2 half that, at least 16. At Zen's 62 to 88 BPM that is about 1.5 to 2.5 minutes for pass 1 and 45 s to 1.3 minutes for pass 2.
+
+**Pass 1, "Drift": new notes to move toward**
+1. **Neighbour root.** The pass opens on the anchor's home voicing (struck at step 0, the breath above), holds 4 bars, then morphs to a neighbour root over about 20 s with the generator's ordinary morph. The neighbour is drawn 50/50 from two roots whose perfect fifth is in the scale, so the open-fifth voicing stays diatonic:
+   - Ionian: IV or V.
+   - Dorian: IV or ♭VII.
+   - Mixolydian: IV or ♭VII.
+   - Aeolian: iv or ♭VII.
+   - Lydian: II or V (not IV: the raised 4th's fifth is out of the scale).
+2. **Stacked fifths.** About halfway through the pass (bar 16), the voicing changes from open fifth to Tomba's FIFTHS, on the same root, through the same one-at-a-time morph. Stacked fifths, made diatonic: the floor, the root an octave up, the fifth, the ninth (the second, an octave up), and on top the thirteenth (the sixth) if it is a perfect fifth above the ninth and in the scale; otherwise the root an octave above the ninth. This is where the "possible later voicings" above get used, with no dial needed in an ordinary song.
+3. **Faster evolve.** The swap interval drops from 35 to 65 s to 18 to 24 s (Tomba's EVOLVE at 100 percent), so the top parts trade noticeably more often through the pass.
+4. **Fresh weather.** Each part's velocity is redrawn from 48 to 70 at the open and at each morph. The base cutoff is not redrawn here: the pad filter's base is a song-level engine setting, and changing it per pass is the same new mechanism as items 9 and 10, so it waits with them.
+
+Log, one line per change with its bar tag, as Ambient Piano does: "Drifting to the IV (D) over 20 seconds (36 bars)", then "Stacked fifths", then each evolve swap as in the song body.
+
+**Pass 2, "Weather": colour and density, then home**
+5. **Home root.** Pass 2 opens struck on pass 1's last voicing (on the new instrument, item 7) and morphs back to the home root and the open-fifth voicing in its first 20 s, so it ends where the original outro (the held breath) begins. buildExtendedState is called with includeOutro: true as now, and the outro plays the anchor's own held tonic voicing.
+6. **Density.** One of two, 50/50 per pass, notes only:
+   - Thin: after the home morph, the two upper parts end one at a time, leaving the floor, the root and the fifth for about 8 bars, then they swell back in.
+   - Thicken: after the home morph, a sixth part swells in an octave above the top part and holds to the end of the pass. It goes on top, so no sounding part changes register.
+7. **Colour.** Pads get a new instrument at the start of pass 2, as in ordinary Zen Evolve: switchEvolveInstrumentsAndLog with freshTracks [kTrackPads] only, picked by evolvePickIndex from the Tomba pick list (Sine Swell, Warm Swell, Glass Swell), excluding the current one. This is Tomba's COLOR knob turned. The pass notes are written before the switch, so nothing depends on the instrument.
+8. **Filter tides, one at each join (Zack, 2026-12-08).** Each tide lands on a join and hides it, so the pair adds no new event.
+   - **Pass 1 start: a tide in.** Dark at once, then brightening slowly over 70 percent of its 16 to 24 s. The old drone is releasing at the join, so the new one swells in from dark and opens up: one gesture, ending bright for the drift.
+   - **Pass 2 start: a tide out.** Darkening over 40 percent, holding 20, reopening over 40 (closing to 600 Hz). It covers the instrument change of item 7 and reopens on the new colour: Tomba's FILTER and COLOR knobs turned together.
+   - **Not the other way round.** A tide out at pass 1 would darken as the drift begins and hide the new notes; a tide in at pass 2 would leave the instrument change bare at the join.
+   - **Code.** evolveBoundarySweepSteps returns both pass-start steps for a Tomba anchor, as it already does for Kosmic. A scheduled tide takes its direction from the seed and the bar (AmbientAutoTide), so the trigger gains a direction override: in at the pass-1 step, out at the pass-2 step. triggerFilterSweep already answers a Zen song with a slow tide, and live playback and export both read the same step list, so an evolved Tomba song exports with its tides.
+   - **No doubled tides.** The song's own automatic tides (35 percent of Zen songs) stay clear of the last 16 bars, so none should land in a pass; check that, so a pass never gets two.
+
+Log: "Back to C Dorian, thinning to three parts (18 bars)" or "…, adding a top part (18 bars)", then the ordinary ⚡ REGEN instrument line for Pads, then the tide's own line ("Slow filter tide out N seconds"). Pass 1's tide logs its own line too ("Slow filter tide in N seconds").
+
+**Waiting for a listen (not to be built yet)**
+9. **Echo and room per pass.** One of two moods, drawn per pass: opening up (echo wet 45 to 55, feedback 42 to 55) or drying out (echo 25, room send to 90), ramped over a few seconds; the echo time never changes, because changing a delay's time mid-play makes the repeats warble.
+10. **Breath per pass.** Tremolo a little faster and the auto-pan wider.
+Both need effect settings that change at a pass boundary, which Zudio doesn't have: today applyAmbientZenAudio sets effects once per song. The likely shape is a small per-pass effects record carried with the pass, applied after loadAndPlay with ramps in the engine tick, and fed to export through MixAutomation, as the tides are. Check first how export renders an evolved song, since export must match playback. The base cutoff redraw of item 4 would ride on the same mechanism.
+
+**Code changes for 1 to 8, in AppState unless noted**
+- **startEvolveMode:** no change (the ordinary lengths).
+- **preGeneratePassContent:** a Tomba branch before the generic path, beside the Ambient Piano one: build the pass off the main thread with a new nonisolated static buildTombaEvolvePass(anchor:pass:passBars:), a sibling of buildAmbientModalShiftPass, which calls the pass-script builder in AmbientZenTomba.swift and returns a SongState with notes on Pads only. Seeds are random per pass, as in Piano's passes.
+- **doSwitchToEvolvePass1:** for Tomba, append the pass-1 log lines; no instrument switch.
+- **doSwitchToEvolvePass2:** for Tomba, switchEvolveInstrumentsAndLog(freshTracks: [kTrackPads], …) plus the pass-2 log line.
+- **buildExtendedState:** for Tomba, clip Pads notes at each join (above).
+- **evolveBoundarySweepSteps:** return both pass-start steps for a Tomba anchor, with the direction override (in at pass 1, out at pass 2) passed to the tide trigger.
+- **SongState:** the computed isZenTomba.
+- **skipEvolvePass and the outro handling:** unchanged; check that a skip lands on a struck drone, not silence.
+
+**Checks for Evolve.** Build; run Evolve on several Tomba songs on the Mac with "Debug executable" unchecked and listen at both joins and the outro join; read the log for the drift, stacked-fifths, home and colour lines; confirm the tide in at pass 1 and the tide out at pass 2, and no song-scheduled tide inside a pass; export one evolved song and compare the tides and the joins with playback; confirm Bass, Drums, Leads, Rhythm and Texture stay empty through every phase.
+
+**Left out on purpose.** Tomba's RAIN (a synthesized storm), TICKS (a glitchy digital hi-hat made of noise and square-wave clicks, with stutters) and PULSE (a soft sine kick on every beat). All three are off at Tomba's power-on, and none suits Zen; pulse is a low drum beat and ticks are noise (Zack, 2026-12-08).
+
+**What's missing: the grain cloud.** Most of Tomba's shimmer is its grain cloud: 16 short grains (90 to 310 ms, ±0.4 percent pitch) read from a 7 s memory of the drone that records over itself, about one in ten reversed, some an octave up, a fifth up or an octave down. Zudio has no hand-written audio unit and no stock Apple node can do this. Building one is a separate, larger project: a custom audio unit for live playback and the same one for export, seeded so a reload replays it, inside the parity test, under the 1 percent CPU rule, and proven on iOS. Phase 1 above is built without it; the cloud is worth starting only if Phase 1 sounds promising and is clearly missing it.
+
+**Code touch list (phase 1, the song body).** AmbientZenPlan.swift (the dial at 50 percent for testing, the log words), AmbientZenTomba.swift (new: the drone script and AMB-PADS-017, wired in from AmbientZenTracks), SongGenerator (empty tracks in a Tomba song, the log, regeneration), AppState (the Tomba pick list, Sine Swell in the Pads pool, defaults through AmbientEffectDefaults and restoreDefaultEffects), PlaybackEngine (the AMB-PADS-017 branch in applyAmbientZenAudio, the delay tables, gain trims) and docs/change-log.md. Checks: build, InstrumentPoolDriftTests, tools/zen_fpcheck.sh (base Ambient and Ambient Piano unchanged), the section 6 clash check over 200 Tomba songs, and Zack's ear.
+
+**Open questions**
+1. A Texture root as a second track if the pads' floor sounds thin (Sine Swell, held, an octave under), or Pads strictly alone?
+2. Release share of Zen songs (testing is 50 percent; likely lower at release).
+3. Evolve items 9 and 10 (section 17.1), after a listen to 1 to 8.
