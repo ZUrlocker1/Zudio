@@ -6,6 +6,8 @@
 
 - **Ambient Zen Tomba Drone** — (2026-12-09, build 142) A new Zen rule, AMB-PADS-017, after TOMBA-1, Pour Over's evolving drone. About a quarter of Ambient songs (45% of Zen) play a single track, Pads: five held parts in open fifths that follow the chord walk with slow 20-second morphs, and now and then one part is traded for another tone of the chord, inside a long echo and a slow filter sweep. Evolve drifts the drone to a neighbour chord, then brings it home with a new pad colour, a filter tide marking each join. Plan: docs/Ambient-Zen-plan.md, section 17.
 
+- **Tomba pass 2 tide leads its join** — (2026-12-09, build 142) On a Tomba song, Evolve's tide out now starts 4 bars before pass 2 instead of on it, so the filter is darkest as the Pads colour swaps and reopens onto the new pass. Pass 1's tide in stays on its join. The log line moves to the tide's own bar.
+
 - **Tomba song titles** — (2026-12-09, build 142) Tomba songs get their own titles, the Zen shapes with a drone in the joke: "Drones for Dentists" (45%), drone spoofs such as Discreet Drones and Another Beige Hum (25%), place and fraction with an optional Drone (20%), drone-flavoured Oblique Strategies (10%). `AmbientZenTombaTitleGenerator`.
 
 ## V 3.5 (Build 141)

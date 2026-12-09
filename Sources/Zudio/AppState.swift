@@ -1644,15 +1644,24 @@ final class AppState: ObservableObject {
         return autoSweepCache.steps
     }
 
-    /// The steps where Evolve on a Kosmic (not Drift or Space) song fires a sweep as a pass begins: the
-    /// start of pass 1, and of pass 2 once it is under way. Empty in every other mode. Used by
-    /// live playback and by export, so an evolved song exports with the sweeps it was heard with.
+    /// The steps where Evolve fires a sweep at a pass boundary. Kosmic (not Drift or Space): a fast sweep as pass
+    /// 1 begins, and as pass 2 does once it is under way. Ambient Zen Tomba: a slow tide in as pass 1 begins, and
+    /// a tide out that starts `AmbientZenTomba.tideLeadBars` before pass 2, so the filter is darkest as the Pads
+    /// colour swaps. Empty in every other mode. Used by live playback and by export, so an evolved song
+    /// exports with the sweeps it was heard with.
     private func evolveBoundarySweepSteps() -> [Int] {
-        // Ambient Zen Tomba too: a tide in at pass 1 and a tide out at pass 2 (section 17.1, item 8).
         guard playMode == .evolve, let anchor = evolveAnchorState,
               (anchor.style == .kosmic && !anchor.isKosmicDrift && !anchor.isKosmicSpace)
                 || anchor.isZenTomba else { return [] }
         let pass1Start = AppState.evolveJoinBar(anchor)
+        if anchor.isZenTomba {
+            // Pass 2's tide starts inside pass 1, so pass 1 already lists it.
+            let join2 = (pass1Start + evolvePass1Bars - AmbientZenTomba.tideLeadBars) * 16
+            switch evolvePhase {
+            case .pass1, .pass2, .outro: return [pass1Start * 16, join2]
+            case .inactive, .original:   return []
+            }
+        }
         switch evolvePhase {
         case .pass1:           return [pass1Start * 16]
         case .pass2, .outro:   return [pass1Start * 16, (pass1Start + evolvePass1Bars) * 16]
@@ -1687,7 +1696,7 @@ final class AppState: ObservableObject {
             let seconds: Int
             let boundaries = step == nil ? [] : evolveBoundarySweepSteps()
             if let step, boundaries.contains(step) {
-                // Tomba's join tides: in at pass 1, out at pass 2.
+                // Tomba's join tides: in at pass 1, out ahead of pass 2.
                 tideIn  = AmbientZenTomba.boundaryTideIsIn(step: step, boundaries: boundaries)
                 seconds = AmbientAutoTide.tideSeconds(seed: songState?.globalSeed ?? 0, step: step)
             } else if let step, let seed = songState?.globalSeed {

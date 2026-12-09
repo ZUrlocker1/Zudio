@@ -235,7 +235,7 @@ enum AmbientZenTomba {
             stop(old, at: step + releaseSteps)
             slots[index] = new
             slots.sort()
-            log.append((step, "evolves to \(chordName(rootPC: rootPC, notes: slots))"))
+            log.append((step, "swaps to \(chordName(rootPC: rootPC, notes: slots))"))
         }
 
         func drawSwapGap() -> Int {
@@ -412,11 +412,18 @@ enum AmbientZenTomba {
                          copyingStyleFieldsFrom: anchor)
     }
 
-    /// The filter tides at Evolve's joins: in at pass 1, out at pass 2 (section 17.1, item 8).
-    /// `boundaries` are the pass-start steps in order.
+    /// The filter tides at Evolve's joins: in as pass 1 begins, out ahead of pass 2 (section 17.1, item 8).
+    /// `boundaries` are the tide steps in order; the first is pass 1's.
     static func boundaryTideIsIn(step: Int, boundaries: [Int]) -> Bool {
         boundaries.first == step
     }
+
+    /// Pass 2's tide out starts this many bars before pass 2 (Zack, 2026-12-09; it started on the join), so
+    /// the filter is darkest as the Pads colour swaps and reopens onto the new pass. At 80 bpm four bars is
+    /// 12 seconds, so a 16 to 24 second tide is dark through its hold (40 to 60 percent of its length)
+    /// around the join. Pass 1's tide in stays on its join: it is dark at once, so a lead would only
+    /// step dark in the middle of the drone.
+    static let tideLeadBars = 4
 
     // MARK: - The space
 
