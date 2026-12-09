@@ -1990,13 +1990,12 @@ struct SongGenerator {
     /// An Ambient Zen song on AMB-PADS-017 Tomba Drone: Pads alone. The song is still Zen (the style
     /// name, the saved file and the chips say so); only the rule differs (Zack, 2026-12-08).
     private static func generateZenTomba(
-        seed: UInt64, rng: inout SeededRNG, frame rawFrame: GlobalMusicalFrame, plan: AmbientZenPlan,
+        seed: UInt64, rng: inout SeededRNG, frame: GlobalMusicalFrame, plan: AmbientZenPlan,
         padsRNG: inout SeededRNG, ambientProgFamily: AmbientProgressionFamily,
         keyOverride: String?, tempoOverride: Int?, moodOverride: Mood?
     ) -> SongState {
         // Every part ends together at the end of the music, so the song keeps its full length (the
         // music, then the 2-bar tail) and needs no trim.
-        let frame = rawFrame
         var trackEvents = [[MIDIEvent]](repeating: [], count: kTrackCount)
         var padRules: Set<String> = []
         let drone = AmbientZenTomba.body(plan: plan, rng: &padsRNG, usedRuleIDs: &padRules)
@@ -2833,7 +2832,7 @@ struct SongGenerator {
         if let lines = tombaRegenLines {
             var notes = newStepAnnotations ?? songState.stepAnnotations
             for key in notes.keys {
-                notes[key]?.removeAll { $0.tag == "Tomba" }
+                notes[key]?.removeAll { $0.tag == AmbientZenTomba.logTag }
                 if notes[key]?.isEmpty == true { notes.removeValue(forKey: key) }
             }
             for (step, entries) in lines { notes[step, default: []].append(contentsOf: entries) }

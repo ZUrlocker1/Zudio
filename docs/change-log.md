@@ -1,10 +1,14 @@
 # Zudio Change Log
 
+## V 3.6 (Build 142)
+
+**Ambient Zen gains the Tomba Drone.**
+
+- **Ambient Zen Tomba Drone** — (2026-12-09, build 142) A new Zen rule, AMB-PADS-017, after TOMBA-1, Pour Over's evolving drone. About a quarter of Ambient songs (45% of Zen) play a single track, Pads: five held parts in open fifths that follow the chord walk with slow 20-second morphs, and now and then one part is traded for another tone of the chord, inside a long echo and a slow filter sweep. Evolve drifts the drone to a neighbour chord, then brings it home with a new pad colour, a filter tide marking each join. Plan: docs/Ambient-Zen-plan.md, section 17.
+
 ## V 3.5 (Build 141)
 
 **Visualizer orbs start more spread out, and the style name stays in the song info row.**
-
-- **Ambient Zen Tomba Drone** — (2026-12-09, build 141, unheard) A new Zen rule, AMB-PADS-017, after TOMBA-1, Pour Over's evolving drone. Half of Zen songs while testing play one drone of five held parts in open fifths on Pads, with every other track empty: no bells, bass, Texture or drums. The drone follows the chord walk's roots with 20-second morphs, and every 35 to 65 seconds trades one of its two upper parts for the fifth, octave, ninth, twelfth or double octave. Pads draw Sine Swell, Warm Swell or Glass Swell, with a heavier echo (45 wet, 42 feedback, 0.75 beats), slow tremolo, wide auto-pan and a slow sweep up to 9 kHz. In Evolve, pass 1 drifts to a neighbour root and turns to stacked fifths with faster swaps, and pass 2 changes the Pads instrument, comes home, then thins or adds a top part. A filter tide marks each join, in at pass 1 and out at pass 2. Zen songs that aren't Tomba are unchanged (400 seeds fingerprinted); about half of saved Zen songs now reload as Tomba. Plan: docs/Ambient-Zen-plan.md, section 17.
 
 - **Visualizer orb motion** — (2026-12-05, build 141, heard) Orbs start in their own horizontal lanes (Lead 1 0.30, Lead 2 0.70, Rhythm 0.80, Texture 0.20, Bass 0.38; Pads and Drums unchanged) and wander at per-track speeds: Lead 1 +25%, Lead 2 +50%, Texture 2x, Bass 25% slower (`visualizerDriftSpeed`). Pitch spread is plus or minus 20% of the height (12% for Drums, the `pitchOffset` multiplier 0.40 and 0.24), clamped 6%/94% top and bottom. Notes that start together on a track, and arpeggio runs on Pads and Rhythm, fan out sideways half an orb diameter apart; the slot is set once at spawn (`VisualizerNote.xSlot`, `orbRunLast` and `orbRunIndex` in PlaybackEngine), so the per-frame cost is one multiply-add. The position math exists in four places (VisualizerView draw path and `orbPosition`, its Mac hit-test, and the iPhone hit-test in PhonePlayerView), so any change must be made in all four.
 

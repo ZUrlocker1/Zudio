@@ -252,7 +252,8 @@ enum MixAutomation {
 
     /// The note and velocity a drum event fires with, as playback maps them: the 808 and Machine
     /// kits trade their synthetic toms for kick, snare and hats; Machine Kit's own notes fire at
-    /// 88%; Kosmic Drift's standard-kit snare and Buddha Pulse's 808 snare are turned down.
+    /// 88%; Kosmic Drift's standard-kit snare and Buddha Pulse's 808 snare are turned down; the 808 Kit on
+    /// Kosmic Space plays at 70%.
     /// `program` is the drum kit's GM program.
     static func drumFire(note: UInt8, velocity: UInt8, program: UInt8,
                          kosmicSpace: Bool, kosmicDrift: Bool, buddhaPulse: Bool) -> (note: UInt8, velocity: UInt8) {
@@ -294,6 +295,11 @@ enum MixAutomation {
             vel = UInt8(max(1, Int(velocity) * 75 / 100))
         } else {
             vel = velocity
+        }
+        // The 808 Kit on Kosmic Space ran loud against the rest of the mix (Zack, 2026-12-09); every
+        // note, on top of the Buddha Pulse snare trim above.
+        if program == 25 && kosmicSpace {
+            return (fire, UInt8(max(1, Int(vel) * 70 / 100)))
         }
         return (fire, vel)
     }

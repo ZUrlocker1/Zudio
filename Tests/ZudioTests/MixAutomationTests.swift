@@ -35,6 +35,9 @@ import Foundation
         #expect(tom.note == GMDrum.kick.rawValue && tom.velocity == 90)
         let hi = MixAutomation.drumFire(note: 50, velocity: 90, program: 25, kosmicSpace: false, kosmicDrift: false, buddhaPulse: false)
         #expect(hi.note == GMDrum.openHat.rawValue)
+        // 808 Kit on Kosmic Space at 70%.
+        let space808 = MixAutomation.drumFire(note: 36, velocity: 100, program: 25, kosmicSpace: true, kosmicDrift: false, buddhaPulse: false)
+        #expect(space808.velocity == 70)
         // Machine Kit: native notes at 88%, remapped toms at full velocity; Space keeps its toms.
         let kick = MixAutomation.drumFire(note: 36, velocity: 100, program: 24, kosmicSpace: false, kosmicDrift: false, buddhaPulse: false)
         #expect(kick.note == 36 && kick.velocity == 88)

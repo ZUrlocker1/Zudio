@@ -38,7 +38,7 @@ struct TombaTarget: Sendable, Equatable {
 /// Everything the generator plays: the targets (the first is the opening), the end, and the
 /// evolve swaps' pace.
 struct TombaScript: Sendable {
-    var targets: [TombaTarget]
+    let targets: [TombaTarget]
     /// Every part ends here, together.
     let endStep: Int
     /// No evolve swap starts at or after this step (the held breath, or a pass's last stretch).
@@ -54,8 +54,11 @@ struct TombaScript: Sendable {
 enum AmbientZenTomba {
 
     static let ruleID = "AMB-PADS-017"
-    /// The Tomba dial's share of Zen songs: 50 percent while testing (Zack, 2026-12-08).
-    static let testingShare = 0.50
+    /// The tag on every line a Tomba drone writes to the log; regeneration and Evolve find them by it.
+    static let logTag = "Tomba"
+    /// The Tomba dial's share of Zen songs: 45 percent, about 25 percent of Ambient, a little more
+    /// than base Ambient (23) or Ambient Piano (22) (Zack, 2026-12-09).
+    static let tombaShare = 0.45
 
     // Tomba's numbers (section 17), in seconds.
     static let morphSeconds       = 20.0   // MORPH default
@@ -101,11 +104,6 @@ enum AmbientZenTomba {
     private static let swapTones: [(offset: Int, name: String)] = [
         (7, "5th"), (12, "octave"), (14, "9th"), (19, "12th"), (24, "2 octaves")]
 
-    static func noteName(_ midi: Int) -> String {
-        let names = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"]
-        return "\(names[midi % 12])\(midi / 12 - 1)"
-    }
-
     /// The drone's chord as a plain name: the root, then "sus2" when it holds the ninth, "6" when it
     /// holds the sixth, and "5" when it is only roots and fifths (the drone has no third).
     static func chordName(rootPC: Int, notes: [Int]) -> String {
@@ -143,7 +141,9 @@ enum AmbientZenTomba {
         guard let first = script.targets.first, script.endStep > first.step else { return Output(events: [], log: []) }
         let sps = Double(script.tempo) / 15.0
         func steps(_ seconds: Double) -> Int { Swift.max(1, Int((seconds * sps).rounded())) }
-        let morphSteps   = steps(morphSeconds)
+        let defaultMorph = steps(morphSeconds)
+        /// A target's morph length: its own when it has one (pass 2's thin and return), else Tomba's 20 seconds.
+        func morphLength(_ t: TombaTarget) -> Int { t.morphSeconds.map(steps) ?? defaultMorph }
         let releaseSteps = steps(swapReleaseSeconds)
         let endStep      = script.endStep
 
@@ -190,7 +190,7 @@ enum AmbientZenTomba {
         /// way in, and the others end one at a time between 40 and 90 percent, so old and new overlap.
         func morph(to target: TombaTarget) {
             let goal = pitches(rootPC: target.rootPC, voicing: target.voicing, parts: target.parts, scale: script.scalePCs)
-            let morphSteps = target.morphSeconds.map(steps) ?? morphSteps
+            let morphSteps = morphLength(target)
             let leaving  = slots.filter { !goal.contains($0) }.sorted(by: >)
             let arriving = goal.filter { !slots.contains($0) }.sorted()
             rootPC = target.rootPC
@@ -250,7 +250,7 @@ enum AmbientZenTomba {
         for (i, target) in script.targets.enumerated() {
             if i > 0 { morph(to: target) }
             let settled = i == 0 ? first.step + (script.staggerOpen ? 32 : 0)
-                                 : target.step + (target.morphSeconds.map(steps) ?? morphSteps)
+                                 : target.step + morphLength(target)
             let next    = i + 1 < script.targets.count ? script.targets[i + 1].step : endStep
             let limit   = Swift.min(next, script.evolveUntilStep) - releaseSteps
             while Swift.max(nextSwap, settled) < limit {
@@ -310,7 +310,7 @@ enum AmbientZenTomba {
     static func annotations(_ log: [(step: Int, text: String)]) -> [Int: [GenerationLogEntry]] {
         var result: [Int: [GenerationLogEntry]] = [:]
         for line in log {
-            result[line.step / 16 * 16, default: []].append(GenerationLogEntry(tag: "Tomba", description: line.text))
+            result[line.step / 16 * 16, default: []].append(GenerationLogEntry(tag: logTag, description: line.text))
         }
         return result
     }
@@ -354,7 +354,7 @@ enum AmbientZenTomba {
         let script = TombaScript(targets: targets, endStep: end, evolveUntilStep: end,
                                  evolveSeconds: fastEvolveSeconds, tempo: anchor.frame.tempo,
                                  scalePCs: scale(of: anchor), staggerOpen: false)
-        return (script, "Drifting to the \(roman(n.degree)) (\(pcName(n.pc))) over 20 seconds (\(passBars) bars)")
+        return (script, "Drifting to the \(roman(n.degree))")
     }
 
     /// Pass 2, "Weather": struck on pass 1's last voicing, home to the tonic's open fifths in the
@@ -375,21 +375,21 @@ enum AmbientZenTomba {
         let thin = rng.nextDouble() < 0.5
         let back = end - 3 * 16 - quick            // the upper parts' return settles 3 bars before the join
         let rest = settled + (back - settled) / 3
-        var density = "adding a top part"
+        var density = "thickening"
         if thin, back - rest >= quick {
             targets.append(TombaTarget(step: rest, rootPC: tonic, voicing: .openFifth, parts: 3,
                                        logText: "thins to three parts", morphSeconds: thinSeconds))
             targets.append(TombaTarget(step: Swift.max(rest + quick, settled + 2 * (back - settled) / 3), rootPC: tonic,
                                        voicing: .openFifth, parts: 5, logText: "swells back in",
                                        morphSeconds: thinSeconds))
-            density = "thinning to three parts"
+            density = "thinning"
         } else if settled < end - 16 {
             targets.append(TombaTarget(step: settled, rootPC: tonic, voicing: .openFifth, parts: 6, logText: "adds a top part"))
         }
         let script = TombaScript(targets: targets, endStep: end, evolveUntilStep: end - 4 * 16,
                                  evolveSeconds: bodyEvolveSeconds, tempo: anchor.frame.tempo,
                                  scalePCs: scale(of: anchor), staggerOpen: false)
-        let headline = "Back to \(anchor.frame.key) \(anchor.frame.mode.rawValue), \(density) (\(passBars) bars)"
+        let headline = "Back to \(anchor.frame.key) \(anchor.frame.mode.rawValue), \(density)"
         return (script, headline)
     }
 
@@ -407,7 +407,7 @@ enum AmbientZenTomba {
                                       outroStyle: anchor.structure.outroStyle)
         return SongState(frame: anchor.frame.withTotalBars(passBars), structure: structure,
                          trackEvents: events,
-                         generationLog: [GenerationLogEntry(tag: "Tomba", description: built.headline)],
+                         generationLog: [GenerationLogEntry(tag: logTag, description: built.headline)],
                          stepAnnotations: annotations(out.log),
                          copyingStyleFieldsFrom: anchor)
     }

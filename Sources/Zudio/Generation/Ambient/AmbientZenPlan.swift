@@ -126,7 +126,7 @@ struct AmbientZenDials: Sendable, Equatable {
         let homeSixNine   = rng.nextDouble() < 0.25
         let padColourSeed = rng.next()
         // AMB-PADS-017 Tomba Drone (2026-12-09), last of all.
-        let tomba = rng.nextDouble() < AmbientZenTomba.testingShare
+        let tomba = rng.nextDouble() < AmbientZenTomba.tombaShare
         return AmbientZenDials(mode: mode, tempo: tempo, chordPaceSeconds: pace, breathLength: breath,
                                restlessness: restless, bellDensity: density,
                                echoSize: echo, pulse: pulse, outroBars: outro, endOffsets: offsets,

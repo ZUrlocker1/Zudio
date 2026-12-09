@@ -3214,11 +3214,11 @@ final class AppState: ObservableObject {
 
     /// Switches the fresh tracks' instruments and logs the pass, each Instrument line under its
     /// track's ⚡ REGEN line and above its rules, as a manual regen logs (Zack, 2026-11-21).
-    private func switchEvolveInstrumentsAndLog(freshTracks: [Int], pass: SongState) {
+    private func switchEvolveInstrumentsAndLog(freshTracks: [Int], pass: SongState, logHeadline: Bool = true) {
         let lines = switchEvolveInstruments(freshTracks: freshTracks, pass: pass)
         var merged: [GenerationLogEntry] = []
         var placed = Set<Int>()
-        for entry in pass.generationLog {
+        for entry in pass.generationLog where logHeadline || entry.tag != AmbientZenTomba.logTag {
             merged.append(entry)
             guard entry.tag == "⚡ REGEN" else { continue }
             for (track, line) in lines where !placed.contains(track)
@@ -3845,7 +3845,7 @@ final class AppState: ObservableObject {
             // Tomba pass 2: the headline, then a new Pads colour from the Tomba list (Tomba's COLOR knob).
             let barTag = String(format: "Bar %03d", pass2StartBar + 1)
             appendToLog(pass2.generationLog.map { GenerationLogEntry(tag: barTag, description: $0.description, isTitle: false) })
-            switchEvolveInstrumentsAndLog(freshTracks: [kTrackPads], pass: pass2)
+            switchEvolveInstrumentsAndLog(freshTracks: [kTrackPads], pass: pass2, logHeadline: false)   // the headline is logged above, at its bar
         } else if anchor.isAmbientPiano {
             let barTag = String(format: "Bar %03d", pass2StartBar + 1)
             appendToLog([GenerationLogEntry(tag: barTag,
