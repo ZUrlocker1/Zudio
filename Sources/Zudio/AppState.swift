@@ -3842,10 +3842,17 @@ final class AppState: ObservableObject {
         // pure silence: pass 1 has already ended, so nothing played until both loads finished.
         playback.loadAndPlay(state: extended, fromStep: pass2StartBar * 16)
         if anchor.isZenTomba {
-            // Tomba pass 2: the headline, then a new Pads colour from the Tomba list (Tomba's COLOR knob).
+            // Tomba pass 2: a new Pads colour from the Tomba list (Tomba's COLOR knob), logged as
+            // ⚡ REGEN, then the instrument line, then the headline at its bar.
             let barTag = String(format: "Bar %03d", pass2StartBar + 1)
-            appendToLog(pass2.generationLog.map { GenerationLogEntry(tag: barTag, description: $0.description, isTitle: false) })
-            switchEvolveInstrumentsAndLog(freshTracks: [kTrackPads], pass: pass2, logHeadline: false)   // the headline is logged above, at its bar
+            let swaps = switchEvolveInstruments(freshTracks: [kTrackPads], pass: pass2)
+            var lines: [GenerationLogEntry] = []
+            if !swaps.isEmpty {
+                lines.append(GenerationLogEntry(tag: "⚡ REGEN", description: kTrackNames[kTrackPads], isTitle: true))
+            }
+            lines += swaps.map(\.1)
+            lines += pass2.generationLog.map { GenerationLogEntry(tag: barTag, description: $0.description, isTitle: false) }
+            appendToLog(lines)
         } else if anchor.isAmbientPiano {
             let barTag = String(format: "Bar %03d", pass2StartBar + 1)
             appendToLog([GenerationLogEntry(tag: barTag,
