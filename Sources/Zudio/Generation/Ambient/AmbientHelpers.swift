@@ -55,12 +55,24 @@ func pickSoloWindows(
 /// The three Ambient forms' default effects per track, in one place. TrackRowView.applyDefaultEffects
 /// (Mac and iPad) and AppState.restoreDefaultEffects (iPhone) both read it, so the two can't drift.
 enum AmbientEffectDefaults {
-    enum Form { case zen, piano, base }
+    enum Form { case zen, zenTomba, piano, base }
+
+    /// A song's form, for both call sites (TrackRowView on Mac and iPad, AppState on iPhone).
+    static func form(for song: SongState?) -> Form {
+        guard let song else { return .base }
+        if song.isAmbientZen { return song.isZenTomba ? .zenTomba : .zen }
+        return song.isAmbientPiano ? .piano : .base
+    }
 
     /// `lead2Locked`: Lead 2 doubles Lead 1 (a mirrored lead), so it takes Lead 1's delay too.
     /// `audioTexture`: an audio texture file is playing, where pan and sweep do nothing.
     static func defaults(track: Int, form: Form, lead2Locked: Bool, audioTexture: Bool) -> [TrackEffect] {
-        if form == .zen {
+        if form == .zenTomba && track == kTrackPads {
+            // AMB-PADS-017 Tomba Drone: Hall, Delay and Sweep are the chips; Trem, Pan and a gentle
+            // Comp are hidden defaults (section 17). The other tracks keep Zen's and play nothing.
+            return [.space, .delay, .sweep, .tremolo, .pan, .compression]
+        }
+        if form == .zen || form == .zenTomba {
             // Ambient Zen. Pads take their light echo and slow pan across the room with no chip of
             // their own, Lead 1 has Air, and the bass has a hidden low shelf (Zack, 2026-11-22).
             switch track {

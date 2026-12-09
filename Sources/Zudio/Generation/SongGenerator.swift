@@ -1902,6 +1902,13 @@ struct SongGenerator {
         // Step 3: the bed, each track on its own stream from the Zen block.
         var trackEvents = [[MIDIEvent]](repeating: [], count: kTrackCount)
         var padsRNG  = SeededRNG(seed: SeededRNG.trackSeed(globalSeed: seed, trackIndex: AmbientZenPlan.padsIndex))
+        // AMB-PADS-017 Tomba Drone (section 17): one drone on Pads, every other track empty, and no
+        // Garden Pulse. Its own short path, so a song that isn't Tomba takes every draw it took before.
+        if plan.dials.tomba {
+            return generateZenTomba(seed: seed, rng: &rng, frame: frame, plan: plan, padsRNG: &padsRNG,
+                                    ambientProgFamily: ambientProgFamily,
+                                    keyOverride: keyOverride, tempoOverride: tempoOverride, moodOverride: moodOverride)
+        }
         var pedalRNG = SeededRNG(seed: SeededRNG.trackSeed(globalSeed: seed, trackIndex: AmbientZenPlan.pedalIndex))
         var bassRNG  = SeededRNG(seed: SeededRNG.trackSeed(globalSeed: seed, trackIndex: AmbientZenPlan.bassIndex))
         var padRules: Set<String> = [], texRules: Set<String> = [], bassRules: Set<String> = []
@@ -1974,6 +1981,54 @@ struct SongGenerator {
             ambientAudioTexture: nil,
             ambientAudioTextureOffset: 0,
             forcedRules: forced,
+            keyOverride: keyOverride,
+            tempoOverride: tempoOverride,
+            moodOverride: moodOverride
+        )
+    }
+
+    /// An Ambient Zen song on AMB-PADS-017 Tomba Drone: Pads alone. The song is still Zen (the style
+    /// name, the saved file and the chips say so); only the rule differs (Zack, 2026-12-08).
+    private static func generateZenTomba(
+        seed: UInt64, rng: inout SeededRNG, frame rawFrame: GlobalMusicalFrame, plan: AmbientZenPlan,
+        padsRNG: inout SeededRNG, ambientProgFamily: AmbientProgressionFamily,
+        keyOverride: String?, tempoOverride: Int?, moodOverride: Mood?
+    ) -> SongState {
+        // Every part ends together at the end of the music, so the song keeps its full length (the
+        // music, then the 2-bar tail) and needs no trim.
+        let frame = rawFrame
+        var trackEvents = [[MIDIEvent]](repeating: [], count: kTrackCount)
+        var padRules: Set<String> = []
+        let drone = AmbientZenTomba.body(plan: plan, rng: &padsRNG, usedRuleIDs: &padRules)
+        trackEvents[kTrackPads] = drone.events
+        let structure = plan.structure()
+        let tonalMap  = TonalGovernanceBuilder.build(frame: frame, structure: structure)
+        let title = AmbientZenTitleGenerator.generate(rng: &rng)
+        var log: [GenerationLogEntry] = []
+        log.append(GenerationLogEntry(tag: "SONG", description: title, isTitle: true))
+        let outro = structure.outroSection.map { ", \($0.lengthBars) bar outro" } ?? ""
+        log.append(GenerationLogEntry(tag: "Style", description: "Ambient Zen – \(frame.tempo) bpm\(outro)"))
+        log.append(GenerationLogEntry(tag: "Chords", description:
+            "\(frame.key) \(frame.mode.rawValue) open fifths, roots from the chord drift"))
+        log.append(GenerationLogEntry(tag: AmbientZenTomba.ruleID, description: ambientRuleDescription(AmbientZenTomba.ruleID)))
+        var stepAnnotations = buildStepAnnotations(structure: structure, trackEvents: trackEvents,
+                                                   frame: frame, isAmbient: true, includeDrumFills: false,
+                                                   droneOnly: true)
+        for (step, lines) in drone.annotations { stepAnnotations[step, default: []].append(contentsOf: lines) }
+        return SongState(
+            frame: frame, structure: structure, tonalMap: tonalMap,
+            trackEvents: trackEvents, globalSeed: seed, trackOverrides: [:],
+            title: title, form: .singleA, style: .ambient,
+            percussionStyle: .absent, kosmicProgFamily: .static_drone,
+            generationLog: log, stepAnnotations: stepAnnotations,
+            ambientProgFamily: ambientProgFamily, ambientLoopLengths: nil,
+            ambientXFilesBlockRange: nil,
+            ambientUseBrushKit: false,
+            isAmbientPiano: false,
+            isAmbientZen: true,
+            ambientAudioTexture: nil,
+            ambientAudioTextureOffset: 0,
+            forcedRules: ["Zen": "true"],
             keyOverride: keyOverride,
             tempoOverride: tempoOverride,
             moodOverride: moodOverride
@@ -2097,6 +2152,12 @@ struct SongGenerator {
         // because their sounding check read the track that changed.
         let isAmbZen   = isAmbient && songState.isAmbientZen
         let zenPlan    = isAmbZen ? AmbientZenPlan.rebuild(from: songState) : nil
+        // AMB-PADS-017 Tomba Drone: Pads alone. Every other track stays empty under regeneration
+        // and the shuffle; a regenerated Pads track redraws the weather and the evolve swaps,
+        // keeping the roots (docs/Ambient-Zen-plan.md, section 17).
+        let isTomba    = zenPlan?.dials.tomba == true
+        if isTomba && trackIndex != kTrackPads { return songState }
+        var tombaRegenLines: [Int: [GenerationLogEntry]]? = nil
         let ambLoopLengths = songState.ambientLoopLengths
         // Motorik: the substyle and sync a generated song's passes take, so a regenerated track is
         // made and post-processed as generation makes it (found 2026-11-11: regen took no sync, so a
@@ -2248,6 +2309,10 @@ struct SongGenerator {
                     pianoRule: songState.ambientPianoRule,
                     frame: songState.frame, tonalMap: songState.tonalMap,
                     totalBars: songState.frame.totalBars, rng: &rng, usedRuleIDs: &usedRules)
+            } else if isTomba, let plan = zenPlan {
+                let drone = AmbientZenTomba.body(plan: plan, rng: &rng, usedRuleIDs: &usedRules)
+                events = drone.events
+                tombaRegenLines = drone.annotations
             } else if let plan = zenPlan {
                 events = AmbientZenTracks.pads(plan: plan, rng: &rng, usedRuleIDs: &usedRules,
                                                shell: AmbientZenTracks.regenShell(seed: newTrackSeed))
@@ -2764,6 +2829,17 @@ struct SongGenerator {
             newStepAnnotations = cleared
         }
 
+        // Tomba Pads regen: the old drone's lines go, and the new drone's come in.
+        if let lines = tombaRegenLines {
+            var notes = newStepAnnotations ?? songState.stepAnnotations
+            for key in notes.keys {
+                notes[key]?.removeAll { $0.tag == "Tomba" }
+                if notes[key]?.isEmpty == true { notes.removeValue(forKey: key) }
+            }
+            for (step, entries) in lines { notes[step, default: []].append(contentsOf: entries) }
+            newStepAnnotations = notes
+        }
+
         // Ambient Piano Lead 1 regen: the old rule's Arc lines go, and the new rule's come in
         // (a regen can switch rule, and Koln's vamp is redrawn).
         if let lines = ambientPianoArcRegen {
@@ -2808,7 +2884,7 @@ struct SongGenerator {
         // the new track. A bell track with an override always plays, so this is the same rebuild
         // a reload's replay makes, in whatever order the overrides replay.
         var zenBells: [[MIDIEvent]]? = nil
-        if let plan = zenPlan, trackIndex != kTrackRhythm, trackIndex != kTrackDrums {
+        if let plan = zenPlan, !isTomba, trackIndex != kTrackRhythm, trackIndex != kTrackDrums {
             var band = songState.trackEvents
             band[trackIndex] = events
             let seeds = songState.trackOverrides.filter { [kTrackLead1, kTrackLead2, kTrackRhythm].contains($0.key) }
@@ -4338,6 +4414,7 @@ struct SongGenerator {
         case "AMB-PADS-011":  return "Airports Breath"
         case "AMB-PADS-015":  return "Big Ship Block Chords"
         case "AMB-PADS-016":  return "Shell Voices"
+        case "AMB-PADS-017":  return "Tomba Drone"
         case "AMB-TEXT-011":  return "Low Tide"
         case "AMB-TEXT-012":  return "Pearl Pedal"
         case "AMB-LD1-011":  return "Airports 1/1 Loop"
@@ -4428,7 +4505,8 @@ struct SongGenerator {
         chillRhythmSwitch: (bar: Int, ruleID: String)? = nil,
         kraftwerkSync: Bool = false,
         motorikFillBars: Set<Int>? = nil,
-        motorikBreakdowns: [Range<Int>] = []
+        motorikBreakdowns: [Range<Int>] = [],
+        droneOnly: Bool = false
     ) -> [Int: [GenerationLogEntry]] {
         var out: [Int: [GenerationLogEntry]] = [:]
         let totalBars = frame.totalBars
@@ -4964,6 +5042,8 @@ struct SongGenerator {
         ]
         for (trackIdx, trackName, entranceDesc) in spotlightTracks {
             guard trackIdx < trackEvents.count else { continue }
+            // A Tomba drone holds its notes for a whole section, so a bar with no onset is not a silent bar.
+            if droneOnly && trackIdx == kTrackPads { continue }
             // trackBars[trackIdx] is already exactly this — no need to rebuild.
             let barHasNotes = trackIdx < trackBars.count ? trackBars[trackIdx]
                                                          : [Bool](repeating: false, count: totalBars)
@@ -5161,7 +5241,9 @@ struct SongGenerator {
 
         // Ambient chord shift annotations — fire at each chord boundary after bar 0.
         // First window is the opening tonic; subsequent windows are shifts or returns.
-        if isAmbient && structure.chordPlan.count > 1 {
+        // A Tomba drone has no third, so the chord plan's names (Am7, Bm7b5) are not what sounds: the
+        // drone's own "moves to" lines replace them.
+        if isAmbient && !droneOnly && structure.chordPlan.count > 1 {
             // A base chord cycle names each chord once, the first time it comes round.
             let first = structure.chordPlan[0]
             var named: Set<String> = []

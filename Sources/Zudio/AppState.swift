@@ -808,7 +808,8 @@ final class AppState: ObservableObject {
         case (kTrackPads,    .ambient): return ["Sweep Pad","Synth Strings","Halo Pad","Soundtrack",
                                                 "Warm Pad","Fantasia","FM Piano","Warm Swell","Halo Swell",
                                                 "Glass Swell","Strings 3 Swell","Strings 5 Swell",
-                                                "Sweep Swell","Strings Swell"]   // + base Ambient's own swells (Strings Swell is Synth Strings 1; "Synth Swell" is a Zen bass)
+                                                "Sweep Swell","Strings Swell",   // + base Ambient's own swells (Strings Swell is Synth Strings 1; "Synth Swell" is a Zen bass)
+                                                "Polysynth Swell"]               // + Zen Tomba, 2026-12-09; also Zen's bass. (Sine Swell was here and in Zen's Texture; removed 2026-12-09, one plain tone)
         case (kTrackPads,    .kosmic):  return ["Sweep Pad","Synth Strings","Warm Pad","Space Voice","Halo Pad","Bowed Glass","Fantasia 2",
                                                 "Synth Strings 3","Synth Strings 4","Synth Strings 5","Stereo Strings Slow"]
         case (kTrackPads,    _):        return ["Halo Pad","Sweep Pad","Bowed Glass","Synth Strings"]
@@ -835,7 +836,7 @@ final class AppState: ObservableObject {
         // Swell and Polysynth Swell (Choir Aahs is shared with base Ambient). Warm Pad and Bowed Glass
         // are on Zen's pads, so the pedal has neither.
         case (kTrackTexture, .ambient): return ["Strings","Bowed Glass","Choir Aahs","FX Atmosphere","Pad 3 Poly",
-                                                "Tonewheel","Synth Voice","Space Voice","Solar Swell","Sine Swell"]
+                                                "Tonewheel","Synth Voice","Space Voice","Solar Swell"]
         case (kTrackTexture, .kosmic):  return ["Pad 3 Poly","Fifths Lead","Solar Wind","FX Echoes","Rain","White Noise","Solar Wind 2","Starship","Interference"]
         case (kTrackTexture, .motorik): return ["Fifths Lead","Halo Pad","Warm Pad","FX Atmosphere","FX Echoes",
                                                 "Solar Wind","Interference","Guitar Fdbk","Metal Pad","Ice Rain","Mystery Pad"]
@@ -885,7 +886,8 @@ final class AppState: ObservableObject {
         case (kTrackPads, .ambient):   return [95, 50, 94, 97,
                                               89, 88, 5, 14089, 14094,         // + Zen: Warm Pad, Fantasia, FM Piano, Warm Swell, Halo Swell
                                               14092, 14050, 14051,             // + Zen glass and strings: Glass, Strings 3, Strings 5 (all Swell copies; Slow Strings removed 2026-11-21)
-                                              14095, 14048]                    // + base Ambient: Sweep Swell, Synth Strings Swell (Synth Strings 1, 0:50)
+                                              14095, 14048,                    // + base Ambient: Sweep Swell, Synth Strings Swell (Synth Strings 1, 0:50)
+                                              14090]                           // + Zen Tomba: Polysynth Swell
         case (kTrackPads, .kosmic):    return [95, 50, 89, 91, 94, 92, 12088,
                                               8050, 11050, 11051, 49]                // + Space: Synth Strings 3/4/5, Stereo Strings Slow
         case (kTrackPads, .chill):     return [89, 48, 95, 97, 42, 11051, 49, 94, 92]
@@ -899,7 +901,7 @@ final class AppState: ObservableObject {
         case (kTrackRhythm, .motorik): return [28, 29, 30, 8081, 32, 34, 8038, 84, 11088, 4]
         case (kTrackRhythm, _):        return [28, 39, 29]
         case (kTrackTexture, .chill):  return [240, 241, 251, 242, 243, 245, 250]
-        case (kTrackTexture, .ambient):return [49, 92, 52, 99, 90, 16, 54, 91, 14088, 14080]   // + Zen: Tonewheel, Synth Voice, Space Voice, Solar Wind Swell, Sine Swell
+        case (kTrackTexture, .ambient):return [49, 92, 52, 99, 90, 16, 54, 91, 14088]   // + Zen: Tonewheel, Synth Voice, Space Voice, Solar Wind Swell
         case (kTrackTexture, .kosmic): return [90, 86, 11089, 102, 96, 12122, 12089, 8125, 11127]  // + Rain, + Space: White Noise Wave, Solar Wind 2, Starship, Interference
         case (kTrackTexture, .motorik): return [86, 94, 89, 99, 102, 11089, 11127, 8031, 93, 96, 11096]
         case (kTrackTexture, _):       return [86, 94, 89, 99, 102]
@@ -1629,10 +1631,14 @@ final class AppState: ObservableObject {
         guard let song = songState else { return [] }
         let key = autoSweepKey(song)
         if autoSweepCache.key != key {
-            var steps = Set(song.style == .ambient ? AmbientAutoTide.steps(for: song)
-                          : song.style == .motorik ? MotorikAutoTide.plan(for: song).map(\.step)
-                                                    : KosmicAutoSweep.steps(for: song))
-            steps.formUnion(evolveBoundarySweepSteps())
+            let boundaries = evolveBoundarySweepSteps()
+            var auto = song.style == .ambient ? AmbientAutoTide.steps(for: song)
+                     : song.style == .motorik ? MotorikAutoTide.plan(for: song).map(\.step)
+                                               : KosmicAutoSweep.steps(for: song)
+            // A Tomba pass has its join tides only: the song's own tides stay before pass 1.
+            if song.style == .ambient, let first = boundaries.first { auto = auto.filter { $0 < first } }
+            var steps = Set(auto)
+            steps.formUnion(boundaries)
             autoSweepCache = (key, steps)
         }
         return autoSweepCache.steps
@@ -1642,8 +1648,10 @@ final class AppState: ObservableObject {
     /// start of pass 1, and of pass 2 once it is under way. Empty in every other mode. Used by
     /// live playback and by export, so an evolved song exports with the sweeps it was heard with.
     private func evolveBoundarySweepSteps() -> [Int] {
+        // Ambient Zen Tomba too: a tide in at pass 1 and a tide out at pass 2 (section 17.1, item 8).
         guard playMode == .evolve, let anchor = evolveAnchorState,
-              anchor.style == .kosmic, !anchor.isKosmicDrift, !anchor.isKosmicSpace else { return [] }
+              (anchor.style == .kosmic && !anchor.isKosmicDrift && !anchor.isKosmicSpace)
+                || anchor.isZenTomba else { return [] }
         let pass1Start = AppState.evolveJoinBar(anchor)
         switch evolvePhase {
         case .pass1:           return [pass1Start * 16]
@@ -1671,13 +1679,18 @@ final class AppState: ObservableObject {
            let item = MotorikAutoTide.plan(for: song).first(where: { $0.step == step }) {
             playback.triggerSlowFilterTide(tideIn: !item.isClosing && !item.isMid, seconds: item.seconds,
                                            closing: item.isClosing, openHold: item.isClosing || item.isMid ? nil : item.hold)
-            text = item.isClosing ? "Closing filter tide out \(item.seconds) seconds"
-                 : item.isMid ? "Filter tide out \(item.seconds) seconds, opening on the change"
-                              : "Opening filter tide in \(item.seconds) seconds"
+            text = item.isClosing ? "Filter tide out - \(item.seconds) secs"
+                 : item.isMid ? "Filter tide out - \(item.seconds) secs"
+                              : "Filter tide in - \(item.seconds) secs"
         } else if slow {
             let tideIn: Bool
             let seconds: Int
-            if let step, let seed = songState?.globalSeed {
+            let boundaries = step == nil ? [] : evolveBoundarySweepSteps()
+            if let step, boundaries.contains(step) {
+                // Tomba's join tides: in at pass 1, out at pass 2.
+                tideIn  = AmbientZenTomba.boundaryTideIsIn(step: step, boundaries: boundaries)
+                seconds = AmbientAutoTide.tideSeconds(seed: songState?.globalSeed ?? 0, step: step)
+            } else if let step, let seed = songState?.globalSeed {
                 tideIn = AmbientAutoTide.isTideIn(seed: seed, step: step)
                 seconds = AmbientAutoTide.tideSeconds(seed: seed, step: step)
             } else {
@@ -1685,7 +1698,7 @@ final class AppState: ObservableObject {
                 seconds = Int.random(in: 16...24)
             }
             playback.triggerSlowFilterTide(tideIn: tideIn, seconds: seconds)
-            text = "Slow filter tide \(tideIn ? "in" : "out") \(seconds) seconds"
+            text = "Slow filter tide \(tideIn ? "in" : "out") - \(seconds) secs"
         } else {
             playback.triggerGlobalFilterSweep()
         }
@@ -2872,6 +2885,13 @@ final class AppState: ObservableObject {
             // Ambient Zen draws only its own short lists; base Ambient and Ambient Piano keep the
             // indices they drew before Zen's instruments were appended, so no seed moves.
             if state?.isAmbientZen == true {
+                // AMB-PADS-017 Tomba Drone: Pads draw the Tomba list, Polysynth Swell [14], Halo Swell [8],
+                // Warm Swell [7] and Glass Swell [9], 25 percent each (docs/Ambient-Zen-plan.md, section 17).
+                // Sine Swell was removed 2026-12-09: one plain tone, no motion. The other tracks keep Zen's lists; they play nothing.
+                if trackIndex == kTrackPads, let st = state, st.isZenTomba {
+                    let w: [(Int, Int)] = [(14, 5), (8, 5), (7, 5), (9, 5)]   // of 20
+                    return w.flatMap { Array(repeating: $0.0, count: $0.1) }.filter { $0 < poolCount }
+                }
                 switch trackIndex {
                 // Pads, in percent (Zack, 2026-11-22): the swells Warm Swell [7] 20, Glass Swell [9] 18,
                 // Strings 3 Swell [10] and Strings 5 Swell [11] 13 each (64 in all), and Warm Pad [4]
@@ -2882,10 +2902,10 @@ final class AppState: ObservableObject {
                 case kTrackPads:
                     let w: [(Int, Int)] = [(7, 20), (9, 18), (10, 13), (11, 13), (4, 13), (5, 13), (6, 10)]
                     return w.flatMap { Array(repeating: $0.0, count: $0.1) }.filter { $0 < poolCount }
-                // Texture: Tonewheel [5], Synth Voice [6], Space Voice [7], Solar Wind Swell [8] and
-                // Sine Swell [9], equal weights: the two voices don't sound too much like voices.
+                // Texture: Tonewheel [5], Synth Voice [6], Space Voice [7] and Solar Wind Swell [8], equal
+                // weights (Sine Swell [9] removed 2026-12-09: one plain tone).
                 // No Choir Aahs [2] in Zen picks; the picker offers the whole pool, as in every style (Zack, 2026-11-21).
-                case kTrackTexture: return [5, 6, 7, 8, 9].filter { $0 < poolCount }
+                case kTrackTexture: return [5, 6, 7, 8].filter { $0 < poolCount }
                 // Bass, all synth and all long-sustaining: Synth Bass 101 [5] and the swell copies Saw
                 // Bass [6], Brass [7], Pulse Bass [8], Lead Bass [9], Synth Bass 3 [10] and Polysynth [11]. No Voice
                 // Oohs (choir is pedal only), no Cello (base Ambient's), no Sine Wave (now the pedal's
@@ -3501,20 +3521,34 @@ final class AppState: ObservableObject {
         pass1Bars: Int,
         pass2Events: [[MIDIEvent]]? = nil,
         pass2Bars: Int = 0,
-        includeOutro: Bool = false
+        includeOutro: Bool = false,
+        pass1Annotations: [Int: [GenerationLogEntry]] = [:],
+        pass2Annotations: [Int: [GenerationLogEntry]] = [:]
     ) -> SongState {
         let outroStartStep = outroStartBar * 16
         let p1Offset       = outroStartStep
         let p2Offset       = (outroStartBar + pass1Bars) * 16
         let outroShift     = (pass1Bars + pass2Bars) * 16
+        // Ambient Zen Tomba: the drone is held, so a note crossing a join is cut there (every note
+        // stops at a join anyway: loadAndPlay calls allNotesOff), and the outro strikes again the
+        // parts the anchor held into it, so it plays the held tonic voicing (section 17.1).
+        let tomba = anchor.isZenTomba
+        func clipped(_ events: [MIDIEvent], at end: Int) -> [MIDIEvent] {
+            guard tomba else { return events }
+            return events.compactMap { e in
+                guard e.stepIndex < end else { return nil }
+                return MIDIEvent(stepIndex: e.stepIndex, note: e.note, velocity: e.velocity,
+                                 durationSteps: Swift.min(e.durationSteps, end - e.stepIndex))
+            }
+        }
 
         var tracks: [[MIDIEvent]] = []
         for t in 0..<kTrackCount {
             var events: [MIDIEvent] = []
             // Anchor body (before Outro start)
-            events.append(contentsOf: anchor.trackEvents[t].filter { $0.stepIndex < outroStartStep })
+            events.append(contentsOf: clipped(anchor.trackEvents[t].filter { $0.stepIndex < outroStartStep }, at: outroStartStep))
             // Pass 1 events shifted to start at outroStartBar
-            events.append(contentsOf: pass1Events[t].map {
+            events.append(contentsOf: clipped(pass1Events[t], at: pass1Bars * 16).map {
                 MIDIEvent(stepIndex: $0.stepIndex + p1Offset, note: $0.note,
                           velocity: $0.velocity, durationSteps: $0.durationSteps)
             })
@@ -3527,6 +3561,12 @@ final class AppState: ObservableObject {
             }
             // Original Outro events shifted to play after all passes
             if includeOutro {
+                if tomba {
+                    events.append(contentsOf: anchor.trackEvents[t]
+                        .filter { $0.stepIndex < outroStartStep && $0.stepIndex + $0.durationSteps > outroStartStep }
+                        .map { MIDIEvent(stepIndex: outroStartStep + outroShift, note: $0.note, velocity: $0.velocity,
+                                         durationSteps: $0.stepIndex + $0.durationSteps - outroStartStep) })
+                }
                 events.append(contentsOf: anchor.trackEvents[t]
                     .filter { $0.stepIndex >= outroStartStep }
                     .map { MIDIEvent(stepIndex: $0.stepIndex + outroShift, note: $0.note,
@@ -3555,6 +3595,9 @@ final class AppState: ObservableObject {
                 extAnnotations[step + outroShift] = entries
             }
         }
+        // A pass's own lines (Tomba's drift, stacked fifths, swaps), shifted to where the pass plays.
+        for (step, entries) in pass1Annotations { extAnnotations[step + p1Offset, default: []].append(contentsOf: entries) }
+        for (step, entries) in pass2Annotations { extAnnotations[step + p2Offset, default: []].append(contentsOf: entries) }
         let minStruct  = SongStructure(sections: extSections, chordPlan: [],
                                        introStyle: anchor.structure.introStyle,
                                        outroStyle: anchor.structure.outroStyle)
@@ -3595,14 +3638,20 @@ final class AppState: ObservableObject {
         default: return
         }
         // Ambient piano: modal shift — same rule, different scale mode. No instrument swap.
-        if anchor.isAmbientPiano {
+        // Ambient Zen Tomba (AMB-PADS-017) takes the same path with its own pass notes: pass 1 drifts
+        // to a neighbour root, pass 2 brings the drone home (docs/Ambient-Zen-plan.md, section 17.1).
+        // It comes before the generic Zen paths, so none of them runs on a Tomba song.
+        let isTomba = anchor.isZenTomba
+        if anchor.isAmbientPiano || isTomba {
             let targetMode = (pass == 1) ? anchor.frame.mode.complementaryMode : anchor.frame.mode
             evolvePassInFlight = true
             let tokenAtStart = evolvePhaseToken   // stale-Task guard — see note below
             let session      = evolveSessionToken
             Task.detached(priority: .userInitiated) { [weak self] in
                 guard let self else { return }
-                let state = Self.buildAmbientModalShiftPass(anchor: anchor, mode: targetMode, passBars: passBars)
+                let state = isTomba
+                    ? AmbientZenTomba.evolvePass(anchor: anchor, pass: pass, passBars: passBars)
+                    : Self.buildAmbientModalShiftPass(anchor: anchor, mode: targetMode, passBars: passBars)
                 await MainActor.run {
                     // tearDownEvolve() clears the flag itself; any other discard must clear it
                     // here, or no pass could ever be built again this session.
@@ -3622,7 +3671,8 @@ final class AppState: ObservableObject {
                         let extended = Self.buildExtendedState(
                             anchor: anchor, outroStartBar: outroStartBar,
                             pass1Events: pass1.trackEvents, pass1Bars: self.evolvePass1Bars,
-                            pass2Events: state.trackEvents, pass2Bars: passBars)
+                            pass2Events: state.trackEvents, pass2Bars: passBars,
+                            pass1Annotations: pass1.stepAnnotations)
                         self.songState = extended
                     }
                 }
@@ -3747,7 +3797,8 @@ final class AppState: ObservableObject {
 
         let outroStartBar = AppState.evolveJoinBar(anchor)
         let extended = Self.buildExtendedState(anchor: anchor, outroStartBar: outroStartBar,
-                                               pass1Events: pass1.trackEvents, pass1Bars: evolvePass1Bars)
+                                               pass1Events: pass1.trackEvents, pass1Bars: evolvePass1Bars,
+                                               pass1Annotations: pass1.stepAnnotations)
         songState        = extended
         lastEmittedStep  = outroStartBar * 16 - 1
         visibleBarOffset = max(0, outroStartBar - Int(Double(visibleBars) * 0.15))
@@ -3756,7 +3807,11 @@ final class AppState: ObservableObject {
         // cold-stop hit rang through the gap before the pass began (2026-10-19). The Mac defers
         // its loads by 80 ms, so it already ran in this order in effect.
         playback.loadAndPlay(state: extended, fromStep: outroStartBar * 16)
-        if anchor.isAmbientPiano {
+        if anchor.isZenTomba {
+            // Tomba pass 1: no instrument switch; the headline, then the pass's own lines at their bars.
+            let barTag = String(format: "Bar %03d", outroStartBar + 1)
+            appendToLog(pass1.generationLog.map { GenerationLogEntry(tag: barTag, description: $0.description, isTitle: false) })
+        } else if anchor.isAmbientPiano {
             let comp   = anchor.frame.mode.complementaryMode
             let barTag = String(format: "Bar %03d", outroStartBar + 1)
             appendToLog([GenerationLogEntry(tag: barTag,
@@ -3778,7 +3833,7 @@ final class AppState: ObservableObject {
         let extended = Self.buildExtendedState(anchor: anchor, outroStartBar: outroStartBar,
                                                pass1Events: pass1.trackEvents, pass1Bars: evolvePass1Bars,
                                                pass2Events: pass2.trackEvents, pass2Bars: evolvePass2Bars,
-                                               includeOutro: true)
+                                               includeOutro: true, pass2Annotations: pass2.stepAnnotations)
         let pass2StartBar = outroStartBar + evolvePass1Bars
         songState        = extended
         lastEmittedStep  = pass2StartBar * 16 - 1
@@ -3786,7 +3841,12 @@ final class AppState: ObservableObject {
         // Restart first, then switch instruments — see doSwitchToEvolvePass1. Here the gap was
         // pure silence: pass 1 has already ended, so nothing played until both loads finished.
         playback.loadAndPlay(state: extended, fromStep: pass2StartBar * 16)
-        if anchor.isAmbientPiano {
+        if anchor.isZenTomba {
+            // Tomba pass 2: the headline, then a new Pads colour from the Tomba list (Tomba's COLOR knob).
+            let barTag = String(format: "Bar %03d", pass2StartBar + 1)
+            appendToLog(pass2.generationLog.map { GenerationLogEntry(tag: barTag, description: $0.description, isTitle: false) })
+            switchEvolveInstrumentsAndLog(freshTracks: [kTrackPads], pass: pass2)
+        } else if anchor.isAmbientPiano {
             let barTag = String(format: "Bar %03d", pass2StartBar + 1)
             appendToLog([GenerationLogEntry(tag: barTag,
                 description: "Back to \(anchor.frame.key) \(anchor.frame.mode.rawValue) (\(evolvePass2Bars) bars)",
@@ -3806,7 +3866,11 @@ final class AppState: ObservableObject {
             let extended = Self.buildExtendedState(anchor: anchor, outroStartBar: outroStartBar,
                                                    pass1Events: pass1.trackEvents, pass1Bars: evolvePass1Bars)
             songState = extended
-            if anchor.isAmbientPiano {
+            if anchor.isZenTomba {
+                appendToLog([GenerationLogEntry(tag: "Upcoming",
+                    description: "\(evolvePass1Bars) bar drone drift",
+                    isTitle: false)])
+            } else if anchor.isAmbientPiano {
                 appendToLog([GenerationLogEntry(tag: "Upcoming",
                     description: "\(evolvePass1Bars) bar modal shift",
                     isTitle: false)])
@@ -4893,7 +4957,7 @@ final class AppState: ObservableObject {
             // `lead2MirrorName != nil` is what the Mac path calls isInstrumentLocked.
             defaults = AmbientEffectDefaults.defaults(
                 track: trackIndex,
-                form: songState?.isAmbientZen == true ? .zen : songState?.isAmbientPiano == true ? .piano : .base,
+                form: AmbientEffectDefaults.form(for: songState),
                 lead2Locked: lead2MirrorName != nil,
                 audioTexture: songState?.ambientAudioTexture != nil)
         case .chill:

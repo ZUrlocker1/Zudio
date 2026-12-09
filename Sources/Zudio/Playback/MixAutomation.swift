@@ -84,10 +84,18 @@ enum MixAutomation {
         let sps = state.frame.secondsPerStep
         switch state.style {
         case .ambient:
-            return AmbientAutoTide.steps(for: state).map { step in
+            // Evolve on a Tomba song: the join tides (in at pass 1, out at pass 2), and the song's own
+            // tides only before pass 1, as AppState.autoSweepSteps fires them.
+            let boundaries = extraSteps.sorted()
+            let auto = AmbientAutoTide.steps(for: state).filter { step in boundaries.first.map { step < $0 } ?? true }
+            return auto.map { step in
                 FilterSweep(start: Double(step) * sps,
                             seconds: Double(AmbientAutoTide.tideSeconds(seed: state.globalSeed, step: step)),
                             kind: .tide(isIn: AmbientAutoTide.isTideIn(seed: state.globalSeed, step: step)))
+            } + boundaries.map { step in
+                FilterSweep(start: Double(step) * sps,
+                            seconds: Double(AmbientAutoTide.tideSeconds(seed: state.globalSeed, step: step)),
+                            kind: .tide(isIn: AmbientZenTomba.boundaryTideIsIn(step: step, boundaries: boundaries)))
             }
         case .motorik:
             return MotorikAutoTide.plan(for: state).map { item in
@@ -214,7 +222,10 @@ enum MixAutomation {
     /// Ambient Zen's pads brighten with the song's swell curve (one value a bar, interpolated).
     static func zenSwell(for state: SongState) -> [Double] {
         guard state.isAmbientZen else { return [] }
-        return AmbientZenPlan.swell(for: state, dials: AmbientZenDials.draw(seed: state.globalSeed))
+        let dials = AmbientZenDials.draw(seed: state.globalSeed)
+        // A Tomba song's pads sweep is an ordinary slow LFO, not the swell (AMB-PADS-017).
+        guard !dials.tomba else { return [] }
+        return AmbientZenPlan.swell(for: state, dials: dials)
     }
 
     /// The pad filter's cutoff `t` seconds into a Zen song.

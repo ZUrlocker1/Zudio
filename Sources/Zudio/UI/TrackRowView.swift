@@ -346,6 +346,8 @@ struct TrackRowView: View {
         // its auto-pan (docs/Ambient-Zen-plan.md, section 11).
         if isAmbient && appState.songState?.isAmbientZen == true {
             switch trackIndex {
+            // AMB-PADS-017 Tomba Drone: the echo is half the sound, so Delay replaces Trem (section 17).
+            case kTrackPads where appState.songState?.isZenTomba == true: return [.sweep, .delay, .space]
             case kTrackRhythm, kTrackTexture: return [.pan, .delay, .space]
             case kTrackBass:                  return [.sweep, .tremolo, .reverb]
             default:                          break
@@ -445,7 +447,7 @@ struct TrackRowView: View {
             let song = appState.songState
             defaults = AmbientEffectDefaults.defaults(
                 track: trackIndex,
-                form: song?.isAmbientZen == true ? .zen : song?.isAmbientPiano == true ? .piano : .base,
+                form: AmbientEffectDefaults.form(for: song),
                 lead2Locked: isInstrumentLocked,
                 audioTexture: song?.ambientAudioTexture != nil)
         } else if activeStyle == .chill {

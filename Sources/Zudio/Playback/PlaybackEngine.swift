@@ -171,8 +171,9 @@ final class PlaybackEngine: ObservableObject {
             return ambientDelayWet
         }
         let shift = zenDials?.bellEchoWetShift ?? 0
-        guard shift != 0 else { return zenDelayWet }
         var table = zenDelayWet
+        if cachedIsZenTomba { table[kTrackPads] = 45 }   // Tomba's echo, near its 50 percent wet
+        guard shift != 0 else { return table }
         for t in [kTrackLead1, kTrackLead2, kTrackRhythm] where t < table.count && table[t] >= 0 { table[t] += shift }
         return table
     }
@@ -1381,6 +1382,10 @@ final class PlaybackEngine: ObservableObject {
     /// The Ambient Zen song's dials, drawn once in setAmbientMode (nil in any other song), so the
     /// echo table and feedback don't re-run the draw on every effect change.
     nonisolated(unsafe) private var zenDials: AmbientZenDials? = nil
+    /// AMB-PADS-017 Tomba Drone: the Pads take their own echo, breathing and sweep (section 17).
+    nonisolated(unsafe) private var cachedIsZenTomba: Bool = false
+    /// A Tomba song's Pads sweep floor: its weathered base cutoff.
+    nonisolated(unsafe) private var tombaSweepFloor: Float = 1500
     nonisolated(unsafe) private var cachedIsKosmicDrift:    Bool  = false
     nonisolated(unsafe) private var cachedIsKosmicSpace:    Bool  = false
     // The song's current drum rule is KOS-DRUM-005 Electric Buddha Pulse (set with songState).
@@ -1557,12 +1562,14 @@ final class PlaybackEngine: ObservableObject {
                 vol = 0.50   // FX Echoes — pull back from general 1.4 Texture boost
             } else if trackIndex == kTrackBass && ambientMode && program == 14090 {
                 vol = 0.75   // Polysynth Swell (Ambient Zen bass, moved from the pedal 2026-11-20) was pulled back to 0.5, then raised again (Zack, 2026-11-22); by ear
+            } else if trackIndex == kTrackPads && cachedIsZenTomba && program == 14089 {
+                vol = 0.33   // Warm Swell on a Tomba song measured about 10 LU over Polysynth across the 2026-12-09 test exports (-17 vs -26 LUFS, peaks near -1 dBFS)
+            } else if trackIndex == kTrackPads && cachedIsZenTomba && program == 14094 {
+                vol = 0.7    // Halo Swell on a Tomba song measured about 3 LU over Polysynth (same exports)
             } else if trackIndex == kTrackPads && ambientMode && program == 14092 {
                 vol = 0.7    // Glass Swell (Ambient Zen pads) sat too far forward (Zack, 2026-11-22); by ear
             } else if trackIndex == kTrackTexture && ambientMode && program == 54 {
                 vol = 1.4    // Synth Voice (Ambient Zen pedal) runs forward at the Texture boost of 2.0 (Zack, 2026-11-22); by ear
-            } else if trackIndex == kTrackTexture && ambientMode && program == 14080 {
-                vol = 0.7    // Sine Swell (Ambient Zen pedal): a pure tone carries far at the Texture boost; by ear
             } else if trackIndex == kTrackTexture && ambientMode && program == 14088 {
                 vol = 0.8    // Solar Wind Swell (Ambient Zen pedal): Solar Wind runs loud, as on Kosmic Texture; by ear
             } else if trackIndex == kTrackTexture && ambientMode && program == 16 {
@@ -1820,7 +1827,7 @@ final class PlaybackEngine: ObservableObject {
             // a standard LFO in export (the per-note fade coupling cannot be reproduced offline).
             let sFloor:     Float  = ambientMode ? ambientSweepFloorFor(i)    : 300
             let sHalfRange: Float  = ambientMode ? ambientSweepHalfRangeFor(i): 1600
-            let sInc:       Double = ambientMode ? ambientSweepPhaseInc[i] : 0.02199
+            let sInc:       Double = ambientMode ? ambientSweepPhaseIncFor(i) : 0.02199
             let sweepHz:    Float  = Float(sInc * 20.0 / (2.0 * .pi))   // phaseInc is per 20fps tick
 
             // Tremolo Hz: slow swells (pads) update at 20fps, fast vibrato at 60fps.
@@ -1980,6 +1987,8 @@ final class PlaybackEngine: ObservableObject {
         cachedIsAmbientPiano = enabled && songState?.isAmbientPiano == true
         cachedIsAmbientZen   = enabled && songState?.isAmbientZen == true
         zenDials = cachedIsAmbientZen ? songState.map { AmbientZenDials.draw(seed: $0.globalSeed) } : nil
+        cachedIsZenTomba = zenDials?.tomba == true
+        tombaSweepFloor  = AmbientZenTomba.baseCutoff(seed: songState?.globalSeed ?? 0)
         reverbLargeLowCut.auAudioUnit.shouldBypassEffect = true
         if !enabled {
             for i in 0..<lowEQs.count { lowEQs[i].bands[1].bypass = true }
@@ -2085,7 +2094,7 @@ final class PlaybackEngine: ObservableObject {
         // Cathedral with the large bus low cut, for a grander hall that stays clear (Zack, 2026-11-22).
         setBusPresets(large: .cathedral, small: .mediumHall)
         reverbLargeLowCut.auAudioUnit.shouldBypassEffect = false
-        if let s = songState, let d = zenDials { zenSwell = AmbientZenPlan.swell(for: s, dials: d) }
+        if let s = songState, let d = zenDials { zenSwell = d.tomba ? [] : AmbientZenPlan.swell(for: s, dials: d) }
         connectSend(kTrackPads,      to: .large, wetDryMix: 75)
         connectSend(kTrackLead1,     to: .large, wetDryMix: 68)
         connectSend(kTrackLead2,     to: .large, wetDryMix: 68)
@@ -2109,6 +2118,14 @@ final class PlaybackEngine: ObservableObject {
             delays[i].delayTime     = Swift.min(2.0, beatSecs * zenDelayBeats[i])
             delays[i].feedback      = feedback
             delays[i].lowPassCutoff = zenDelayLowpass[i]
+        }
+        // AMB-PADS-017 Tomba Drone: the echo is half of Tomba's sound, about three times Zen's faint
+        // one: 0.75 beats (Tomba's dotted eighth), 42 percent feedback, a 4.5 kHz roll-off. The wet
+        // mix (45) is in ambientDelayWetTable.
+        if cachedIsZenTomba {
+            delays[kTrackPads].delayTime     = Swift.min(2.0, beatSecs * 0.75)
+            delays[kTrackPads].feedback      = 42
+            delays[kTrackPads].lowPassCutoff = 4500
         }
     }
 
@@ -2498,7 +2515,7 @@ final class PlaybackEngine: ObservableObject {
                 let floor: Float
                 let half:  Float
                 if ambientMode {
-                    (inc, floor, half) = (ambientSweepPhaseInc[i], ambientSweepFloorFor(i), ambientSweepHalfRangeFor(i))
+                    (inc, floor, half) = (ambientSweepPhaseIncFor(i), ambientSweepFloorFor(i), ambientSweepHalfRangeFor(i))
                 } else {
                     (inc, floor, half) = (0.02199, 300, 1600)
                 }
@@ -2667,7 +2684,12 @@ final class PlaybackEngine: ObservableObject {
 
 
     private func startTremolo(forTrack i: Int) {
-        if ambientMode && cachedIsAmbientZen && i == kTrackPads {
+        if ambientMode && cachedIsZenTomba && i == kTrackPads {
+            // Tomba pads: 0.05 Hz at depth 0.25, standing in for Tomba's partial breaths (9 to 37 s cycles).
+            tremPhaseInc[i]   = 0.015708   // 2π × 0.05 Hz / 20 fps
+            tremDepth[i]      = 0.25
+            tremBaseVolume[i] = trackBaseVolume[i]
+        } else if ambientMode && cachedIsAmbientZen && i == kTrackPads {
             // Ambient Zen pads: a slow 0.06 Hz swell (a 17 s cycle) at depth 0.30.
             tremPhaseInc[i]   = 0.018850   // 2π × 0.06 Hz / 20 fps
             tremDepth[i]      = 0.30
@@ -2758,11 +2780,19 @@ final class PlaybackEngine: ObservableObject {
     private let ambientSweepHalfRange: [Float]  = [1600,   1600,   2750,   1600,   2750,   1600,   1600, 1600]
     private let ambientSweepPhaseInc:  [Double] = [0.02199,0.02199,0.011,  0.02199,0.011,  0.02199,0.02199, 0.02199]
     /// Ambient Zen's Pads sweep runs 1000 to 3000 Hz; every other track keeps the Ambient table.
+    /// A Tomba song's Pads sweep runs from its weathered base cutoff to about 9 kHz at 0.03 Hz,
+    /// after Tomba's FILTER knob (AMB-PADS-017).
     private func ambientSweepFloorFor(_ i: Int) -> Float {
-        cachedIsAmbientZen && i == kTrackPads ? 1000 : ambientSweepFloor[i]
+        if cachedIsZenTomba && i == kTrackPads { return tombaSweepFloor }
+        return cachedIsAmbientZen && i == kTrackPads ? 1000 : ambientSweepFloor[i]
     }
     private func ambientSweepHalfRangeFor(_ i: Int) -> Float {
-        cachedIsAmbientZen && i == kTrackPads ? 1000 : ambientSweepHalfRange[i]
+        if cachedIsZenTomba && i == kTrackPads { return (AmbientZenTomba.sweepTopHz - tombaSweepFloor) / 2 }
+        return cachedIsAmbientZen && i == kTrackPads ? 1000 : ambientSweepHalfRange[i]
+    }
+    private func ambientSweepPhaseIncFor(_ i: Int) -> Double {
+        if cachedIsZenTomba && i == kTrackPads { return 2 * Double.pi * AmbientZenTomba.sweepHz / 20 }
+        return ambientSweepPhaseInc[i]
     }
 
     /// Ambient Zen's pad cutoff for a swell value: 1000 Hz at -0.5, 4500 Hz at 0.9, exponential,
@@ -2862,6 +2892,7 @@ final class PlaybackEngine: ObservableObject {
         panPhaseInc[i] = 2.0 * Double.pi * hz / 20.0  // increment per 20fps tick
         panDepth[i]    = (kosmicStyle && i == kTrackRhythm && songState?.isKosmicSpace == true) ? 0.4
                        : (ambientMode && cachedIsAmbientZen && i == kTrackRhythm) ? 0.35
+                       : (ambientMode && cachedIsZenTomba && i == kTrackPads) ? 0.8   // Tomba's grains reach ±0.8
                        : (ambientMode && cachedIsAmbientZen && i == kTrackPads) ? 0.6 : 1.0
         anyLFOActive   = true
         startSharedLFO()

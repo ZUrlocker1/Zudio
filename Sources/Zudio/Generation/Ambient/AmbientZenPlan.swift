@@ -78,6 +78,10 @@ struct AmbientZenDials: Sendable, Equatable {
     let homeSixNine: Bool
     /// The stream for the per-window pad colours (AmbientZenPlan.colourPads).
     let padColourSeed: UInt64
+    /// AMB-PADS-017 Tomba Drone: one drone on Pads, every other track empty (docs/Ambient-Zen-plan.md,
+    /// section 17). 50 percent of Zen songs while testing (Zack, 2026-12-08). The last draw, so no
+    /// other dial moves and a song that isn't Tomba plays as before.
+    let tomba: Bool
 
     static func draw(seed: UInt64) -> AmbientZenDials {
         var rng = SeededRNG(seed: SeededRNG.trackSeed(globalSeed: seed, trackIndex: AmbientZenPlan.dialsIndex))
@@ -121,13 +125,15 @@ struct AmbientZenDials: Sendable, Equatable {
         // The pad colours (2026-11-21), last.
         let homeSixNine   = rng.nextDouble() < 0.25
         let padColourSeed = rng.next()
+        // AMB-PADS-017 Tomba Drone (2026-12-09), last of all.
+        let tomba = rng.nextDouble() < AmbientZenTomba.testingShare
         return AmbientZenDials(mode: mode, tempo: tempo, chordPaceSeconds: pace, breathLength: breath,
                                restlessness: restless, bellDensity: density,
                                echoSize: echo, pulse: pulse, outroBars: outro, endOffsets: offsets,
                                lead2SyncsLead1: lead2Sync, bassLow: bassLow, bellsLow: bellsLow,
                                echoCharacter: echoCharacter, echoAmount: echoAmount, cycle: cycle, lowTide: lowTide,
                                shellVoices: shellVoices, slowGlide: slowGlide,
-                               homeSixNine: homeSixNine, padColourSeed: padColourSeed)
+                               homeSixNine: homeSixNine, padColourSeed: padColourSeed, tomba: tomba)
     }
 
     /// The usual echo's three steps (Zack, 2026-11-24): light below 0.8118 echo size (35 percent of songs), medium to 0.8647 (30), long above (20); deep is the other 15.

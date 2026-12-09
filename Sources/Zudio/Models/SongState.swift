@@ -13,6 +13,8 @@ struct GenerationLogEntry: Sendable {
     /// Add each new or changed rule ID as it lands. Empty this set when Zack says testing is
     /// done, the rules are final, or the build is going to the App Store.
     static let testingMarkedRules: Set<String> = [
+        // Ambient Zen Tomba Drone (2026-12-09), docs/Ambient-Zen-plan.md section 17.
+        "AMB-PADS-017",
         "MOT-LD1-001", "MOT-LD1-002", "MOT-LD1-003", "MOT-LD1-006",
         "MOT-LD1-007", "MOT-LD1-008", "MOT-LD1-031",
         "MOT-LD2-001", "MOT-LD2-002", "MOT-LD2-003", "MOT-LD2-004", "MOT-LD2-006",
