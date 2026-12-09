@@ -746,3 +746,70 @@ struct AmbientZenTitleGenerator {
         "Only One Element", "Water Flowing", "Discard an Axiom", "Go Slowly All Over",
     ].filter { $0.count <= maxLength }
 }
+
+// MARK: - Ambient Zen Tomba titles
+
+/// Titles for songs on AMB-PADS-017 Tomba Drone, so they read apart from the other Zen songs
+/// (Zack, 2026-12-09). The Zen title shapes with "drone" in the joke:
+///   1. Drones for [place]  — Drones for Dentists, Drones for Layovers (reuses Zen's places)
+///   2. Drone spoofs        — Discreet Drones, Another Beige Hum, Taking Tiger Drones
+///   3. Place + fraction    — Gate 1/1 or Gate Drone 1/1
+///   4. Oblique Strategies  — Add More Drones, Only One Element
+/// Every title is at most `maxLength` characters. The title is the last draw on the song's main
+/// stream, so no note depends on it.
+struct AmbientZenTombaTitleGenerator {
+
+    static let maxLength = AmbientZenTitleGenerator.maxLength
+
+    static func generate(rng: inout SeededRNG) -> String {
+        let roll = rng.nextDouble()
+        let title: String
+        if roll < 0.45 {
+            title = "Drones for " + pick(dronePlaces, &rng)
+        } else if roll < 0.70 {
+            title = pick(spoofs, &rng)
+        } else if roll < 0.90 {
+            let place = pick(AmbientZenTitleGenerator.fractionPlaces, &rng)
+            let fraction = pick(AmbientZenTitleGenerator.fractions, &rng)
+            let withDrone = place + " Drone " + fraction
+            title = (rng.nextDouble() < 0.5 && withDrone.count <= maxLength) ? withDrone : place + " " + fraction
+        } else {
+            title = pick(obliqueTwists, &rng)
+        }
+        return title.count <= maxLength ? title : "Drones for Layovers"
+    }
+
+    private static func pick(_ list: [String], _ rng: inout SeededRNG) -> String {
+        list[rng.nextInt(upperBound: list.count)]
+    }
+
+    // "Drones for " is 11 characters, so a place is at most 8.
+    static let dronePlaces = AmbientZenTitleGenerator.musicForPlaces.filter { "Drones for ".count + $0.count <= maxLength }
+
+    static let spoofs = [
+        "Discreet Drones",       // Discreet Music
+        "Thursday Drone",        // Thursday Afternoon
+        "Another Beige Hum",     // Another Green World
+        "Taking Tiger Drones",   // Taking Tiger Mountain
+        "Here Come the Hum",     // Here Come the Warm Jets
+        "Plateaux of Drone",     // The Plateaux of Mirror
+        "Lux Drone",             // Lux
+        "Apollo Zone",          // Apollo
+        "Oat Milk Tone",        // Small Craft on a Milk Sea
+        "Dunwich Drone",         // Dunwich Beach, Autumn, 1960
+        "Drone 1½",              // Ambient 1
+        "Under Fluorescents",    // Under Stars
+        "Another Green Drone",   // Another Green World
+        "Low Battery Drone",
+        "Slow Release Drone",
+        "Fog Machine Hum",
+        "Hold That Note",
+        "Nothing Much Drones",
+    ].filter { $0.count <= maxLength }
+
+    static let obliqueTwists = [
+        "Add More Drones", "Only One Element", "Do Nothing Longer", "Drone Slowly All Over",
+        "Repetition Is Fine", "Coffee Flowing", "Honor Thy Drone", "One Note Is Plenty",
+        "Hold the Note",
+    ].filter { $0.count <= maxLength }
+}

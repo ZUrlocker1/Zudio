@@ -2002,7 +2002,7 @@ struct SongGenerator {
         trackEvents[kTrackPads] = drone.events
         let structure = plan.structure()
         let tonalMap  = TonalGovernanceBuilder.build(frame: frame, structure: structure)
-        let title = AmbientZenTitleGenerator.generate(rng: &rng)
+        let title = AmbientZenTombaTitleGenerator.generate(rng: &rng)
         var log: [GenerationLogEntry] = []
         log.append(GenerationLogEntry(tag: "SONG", description: title, isTitle: true))
         let outro = structure.outroSection.map { ", \($0.lengthBars) bar outro" } ?? ""
