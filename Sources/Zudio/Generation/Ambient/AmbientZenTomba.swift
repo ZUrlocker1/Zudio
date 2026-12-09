@@ -31,6 +31,9 @@ struct TombaTarget: Sendable, Equatable {
     let parts: Int
     /// The log line for the change, written only when the change moves a note.
     let logText: String?
+    /// Set on a root move: the line is tagged like Zen's own ("Chord shift", "Return") and reads the
+    /// chord's name, taken from the notes the drone lands on.
+    var chordLogTag: String? = nil
     /// The morph's length, when not Tomba's 20 seconds (pass 2's thin and its return: 8 seconds).
     var morphSeconds: Double? = nil
 }
@@ -56,10 +59,10 @@ enum AmbientZenTomba {
     static let ruleID = "AMB-PADS-017"
     /// The tag on every line a Tomba drone writes to the log; regeneration and Evolve find them by it.
     static let logTag = "Tomba"
-    /// The tag on the drone's step annotations: empty, so a line reads "Move to the bVI" with no rule
-    /// name in front. A Tomba song has no other untagged annotation, so a Pads regen clears the old
-    /// drone's lines by this tag.
-    static let annotationTag = ""
+    /// The tags on the drone's step annotations: root moves use Zen's own ("Chord shift", "Return") and
+    /// the other lines are untagged, so none carries the rule name. A Tomba song writes no other
+    /// annotation with these tags, so a Pads regen clears the old drone's lines by them.
+    static let annotationTags: Set<String> = ["", "Chord shift", "Return"]
     /// The Tomba dial's share of Zen songs: 45 percent, about 25 percent of Ambient, a little more
     /// than base Ambient (23) or Ambient Piano (22) (Zack, 2026-12-09).
     static let tombaShare = 0.45
@@ -138,7 +141,7 @@ enum AmbientZenTomba {
     /// The drone's notes and its log lines (step, text).
     struct Output: Sendable {
         var events: [MIDIEvent]
-        var log: [(step: Int, text: String)]
+        var log: [(step: Int, tag: String, text: String)]
     }
 
     static func play(_ script: TombaScript, rng: inout SeededRNG) -> Output {
@@ -152,7 +155,7 @@ enum AmbientZenTomba {
         let endStep      = script.endStep
 
         var events: [MIDIEvent] = []
-        var log: [(step: Int, text: String)] = []
+        var log: [(step: Int, tag: String, text: String)] = []
         var sounding: [Int: (start: Int, velocity: UInt8)] = [:]
         var slots: [Int] = []          // the parts' notes, low to high
         var rootPC = first.rootPC
@@ -188,7 +191,7 @@ enum AmbientZenTomba {
             start(p, at: first.step + (script.staggerOpen ? k * 32 / opening.count : 0))
         }
         slots = opening
-        if let text = first.logText { log.append((first.step, text)) }
+        if let text = first.logText { log.append((first.step, "", text)) }
 
         /// A morph: shared notes hold; the new ones enter one at a time between 5 and 35 percent of the
         /// way in, and the others end one at a time between 40 and 90 percent, so old and new overlap.
@@ -216,7 +219,11 @@ enum AmbientZenTomba {
                 start(p, at: Swift.max(target.step + Int((f * Double(morphSteps)).rounded()), clear))
             }
             slots = goal
-            if let text = target.logText { log.append((target.step, text)) }
+            if let tag = target.chordLogTag {
+                log.append((target.step, tag, chordName(rootPC: target.rootPC, notes: slots)))
+            } else if let text = target.logText {
+                log.append((target.step, "", text))
+            }
         }
 
         /// An evolve swap: one of the two upper parts traded for another tone above the root. The
@@ -239,7 +246,7 @@ enum AmbientZenTomba {
             stop(old, at: step + releaseSteps)
             slots[index] = new
             slots.sort()
-            log.append((step, "Swap to \(chordName(rootPC: rootPC, notes: slots))"))
+            log.append((step, "", "Swap to \(chordName(rootPC: rootPC, notes: slots))"))
         }
 
         func drawSwapGap() -> Int {
@@ -287,7 +294,7 @@ enum AmbientZenTomba {
             guard let last = targets.last, w.fifthInterval == 7, w.rootPC != last.rootPC,
                   step >= last.step + minGap, step + morph <= holdStep else { continue }
             targets.append(TombaTarget(step: step, rootPC: w.rootPC, voicing: .openFifth, parts: 5,
-                                       logText: "Move to the \(roman(w.degree))"))
+                                       logText: nil, chordLogTag: "Chord shift"))
         }
         // Home: the tonic voicing by the held breath, even when the last root was already the tonic
         // (an evolve swap may have moved an upper part).
@@ -296,7 +303,7 @@ enum AmbientZenTomba {
         let homeStep  = Swift.max(lastStep + minGap, Swift.min(lastStart, holdStep - morph))
         if homeStep < endStep {
             targets.append(TombaTarget(step: homeStep, rootPC: tonic, voicing: .openFifth, parts: 5,
-                                       logText: "Return to the I"))
+                                       logText: nil, chordLogTag: "Return"))
         }
         return TombaScript(targets: targets, endStep: endStep, evolveUntilStep: homeStep,
                            evolveSeconds: bodyEvolveSeconds, tempo: plan.tempo, scalePCs: scale,
@@ -311,10 +318,10 @@ enum AmbientZenTomba {
         return (out.events, annotations(out.log))
     }
 
-    static func annotations(_ log: [(step: Int, text: String)]) -> [Int: [GenerationLogEntry]] {
+    static func annotations(_ log: [(step: Int, tag: String, text: String)]) -> [Int: [GenerationLogEntry]] {
         var result: [Int: [GenerationLogEntry]] = [:]
         for line in log {
-            result[line.step / 16 * 16, default: []].append(GenerationLogEntry(tag: annotationTag, description: line.text))
+            result[line.step / 16 * 16, default: []].append(GenerationLogEntry(tag: line.tag, description: line.text))
         }
         return result
     }
@@ -351,14 +358,14 @@ enum AmbientZenTomba {
         let stack = Swift.max(drift + morph, passBars / 2 * 16)
         var targets = [TombaTarget(step: 0, rootPC: tonic, voicing: .openFifth, parts: 5, logText: nil),
                        TombaTarget(step: drift, rootPC: n.pc, voicing: .openFifth, parts: 5,
-                                   logText: "Move to the \(roman(n.degree))")]
+                                   logText: nil, chordLogTag: "Chord shift")]
         if stack + morph < end {
             targets.append(TombaTarget(step: stack, rootPC: n.pc, voicing: .stackedFifths, parts: 5, logText: "Stack fifths"))
         }
         let script = TombaScript(targets: targets, endStep: end, evolveUntilStep: end,
                                  evolveSeconds: fastEvolveSeconds, tempo: anchor.frame.tempo,
                                  scalePCs: scale(of: anchor), staggerOpen: false)
-        return (script, "Evolve 1: drifting to the \(roman(n.degree))")
+        return (script, "Evolve 1: drifting to \(pcName(n.pc))")
     }
 
     /// Pass 2, "Weather": struck on pass 1's last voicing, home to the tonic's open fifths in the

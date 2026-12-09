@@ -418,7 +418,7 @@ Pads get their own settings in applyAmbientZenAudio, using existing nodes only, 
 - **One generator, driven by a script.** AMB-PADS-017 is one function that plays a drone script, so the song body and both Evolve passes share it. A script is a list of targets (start step, root, voicing, part count) plus the swap interval and velocity range. It lives in Generation/Ambient/AmbientZenTomba.swift with the two pass-script builders; AppState only branches. Seconds are converted to steps at the song's tempo.
 - **Knowing a song is Tomba.** SongState.isZenTomba, computed from the dial (the last draw in AmbientZenDials.draw, so no other dial moves and a non-Tomba seed plays as before). It draws the dials each time, so it is read once per song, never in the playback tick.
 - **Endless.** Tomba plays in Endless like any Zen song.
-- **Log.** The Style line, a Chords line, and the rule line, "Tomba Drone". The drone's changes are short step annotations with no tag, in the imperative: "Move to the V", "Swap to B5" (the root plus sus2 if the ninth is present, 6 if the sixth is, else 5), "Return to the I". The usual Zen dial summary and the Chord shift, Return and Pads step-back lines are not written, since a drone has no third and starts a note once per section.
+- **Log.** The Style line, a Chords line, and the rule line, "Tomba Drone". The drone's changes are short step annotations: root moves as Zen writes its own, tagged "Chord shift" or "Return" with the chord name ("Chord shift C5"), and untagged imperative lines for the rest ("Swap to B5": the root plus sus2 if the ninth is present, 6 if the sixth is, else 5). The usual Zen dial summary and the Chord shift, Return and Pads step-back lines are not written, since a drone has no third and starts a note once per section.
 - **Files.** AmbientZenTomba.swift (new); the dial in AmbientZenPlan.swift; SongGenerator.generateZenTomba; the pick list and Evolve branches in AppState; the Pads echo, tremolo, pan and sweep in PlaybackEngine; AmbientEffectDefaults for both platforms; MixAutomation for the tides in export. tools/clash_scan.py compares notes across tracks, so a Pads-only song scores zero by construction; the within-track check (nothing a semitone or minor ninth apart sounds together, every note in the scale) stands in for it.
 
 ### 17.1 Evolve on a Tomba song
@@ -431,7 +431,7 @@ Tomba Evolve follows Ambient Piano's pattern: the original, pass 1, pass 2 and o
 1. The pass opens on the home voicing, holds 4 bars, then morphs to a neighbour root drawn 50/50 from two roots whose fifth is in the scale: Ionian IV or V; Dorian IV or ♭VII; Mixolydian IV or ♭VII; Aeolian iv or ♭VII; Lydian II or V.
 2. About halfway, the voicing turns to stacked fifths on the same root: the floor, the root an octave up, the fifth, the ninth, and on top the thirteenth if it is a perfect fifth above the ninth and in the scale, otherwise the root an octave above the ninth.
 3. Swaps run faster, every 18 to 24 seconds.
-Log: "Evolve 1: drifting to the IV", "Stack fifths", then each swap.
+Log: "Evolve 1: drifting to Bb", "Stack fifths", then each swap.
 
 **Pass 2, "Weather": colour, density, home.**
 4. The pass opens on pass 1's last voicing and morphs home to the tonic's open fifths in its first 20 seconds, ending where the outro's held breath begins.

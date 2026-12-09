@@ -2832,7 +2832,7 @@ struct SongGenerator {
         if let lines = tombaRegenLines {
             var notes = newStepAnnotations ?? songState.stepAnnotations
             for key in notes.keys {
-                notes[key]?.removeAll { $0.tag == AmbientZenTomba.annotationTag }
+                notes[key]?.removeAll { AmbientZenTomba.annotationTags.contains($0.tag) }
                 if notes[key]?.isEmpty == true { notes.removeValue(forKey: key) }
             }
             for (step, entries) in lines { notes[step, default: []].append(contentsOf: entries) }

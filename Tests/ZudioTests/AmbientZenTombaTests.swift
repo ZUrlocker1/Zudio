@@ -66,7 +66,7 @@ import Foundation
 
     @Test func chordMovesKeepTheirGap() {
         for s in tombaSongs(8) {
-            let moves = s.stepAnnotations.filter { $0.value.contains { $0.description.hasPrefix("Move to") || $0.description.hasPrefix("Return to") } }
+            let moves = s.stepAnnotations.filter { $0.value.contains { $0.tag == "Chord shift" || $0.tag == "Return" } }
                 .keys.sorted()
             let gap = Int((AmbientZenTomba.minMoveGapSeconds * Double(s.frame.tempo) / 15.0).rounded())
             for (a, b) in zip(moves, moves.dropFirst()) {
