@@ -788,23 +788,36 @@ struct AmbientZenTombaTitleGenerator {
 
     static let spoofs = [
         "Discreet Drones",       // Discreet Music
-        "Thursday Drone",        // Thursday Afternoon
         "Another Beige Hum",     // Another Green World
-        "Taking Tiger Drones",   // Taking Tiger Mountain
         "Here Come the Hum",     // Here Come the Warm Jets
         "Plateaux of Drone",     // The Plateaux of Mirror
         "Lux Drone",             // Lux
-        "Apollo Zone",          // Apollo
         "Oat Milk Tone",        // Small Craft on a Milk Sea
         "Dunwich Drone",         // Dunwich Beach, Autumn, 1960
         "Drone 1½",              // Ambient 1
-        "Under Fluorescents",    // Under Stars
         "Another Green Drone",   // Another Green World
         "Low Battery Drone",
         "Slow Release Drone",
         "Fog Machine Hum",
         "Hold That Note",
         "Nothing Much Drones",
+        "Plead the Fifth",       // open fifths; also a joke
+        "A Hard Day's Drone",    // A Hard Day's Night
+        "Drone Sweet Drone",     // Home Sweet Home
+        "Stairway to Hum",       // Stairway to Heaven
+        "Hotel Droneifornia",    // Hotel California
+        "Wish You Were Hum",     // Wish You Were Here
+        "Drone Ranger",          // The Lone Ranger
+        "Drones on a Plane",     // Snakes on a Plane
+        "Space Droneity",        // Space Oddity
+        "Paint It Beige",        // Paint It Black
+        "Riders on the Drone",   // Riders on the Storm
+        "Whole Lotta Hum",       // Whole Lotta Love
+        "Ziggy Stardrone",       // Ziggy Stardust
+        "Let It Drone",          // Let It Be
+        "Hey Drone",             // Hey Jude
+        "Sweet Drone Alabama",   // Sweet Home Alabama
+        "Hum Is All You Need",   // All You Need Is Love
     ].filter { $0.count <= maxLength }
 
     static let obliqueTwists = [
