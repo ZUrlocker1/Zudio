@@ -3815,7 +3815,7 @@ final class AppState: ObservableObject {
             let comp   = anchor.frame.mode.complementaryMode
             let barTag = String(format: "Bar %03d", outroStartBar + 1)
             appendToLog([GenerationLogEntry(tag: barTag,
-                description: "Shifting to \(anchor.frame.key) \(comp.rawValue) (\(evolvePass1Bars) bars)",
+                description: "Evolve 1: shifting to \(anchor.frame.key) \(comp.rawValue)",
                 isTitle: false)])
         } else {
             switchEvolveInstrumentsAndLog(freshTracks: [kTrackLead1, kTrackLead2], pass: pass1)
@@ -3849,7 +3849,7 @@ final class AppState: ObservableObject {
         } else if anchor.isAmbientPiano {
             let barTag = String(format: "Bar %03d", pass2StartBar + 1)
             appendToLog([GenerationLogEntry(tag: barTag,
-                description: "Back to \(anchor.frame.key) \(anchor.frame.mode.rawValue) (\(evolvePass2Bars) bars)",
+                description: "Evolve 2: back to \(anchor.frame.key) \(anchor.frame.mode.rawValue)",
                 isTitle: false)])
         } else {
             switchEvolveInstrumentsAndLog(freshTracks: [kTrackPads, kTrackRhythm], pass: pass2)

@@ -431,13 +431,13 @@ Tomba Evolve follows Ambient Piano's pattern: the original, pass 1, pass 2 and o
 1. The pass opens on the home voicing, holds 4 bars, then morphs to a neighbour root drawn 50/50 from two roots whose fifth is in the scale: Ionian IV or V; Dorian IV or ♭VII; Mixolydian IV or ♭VII; Aeolian iv or ♭VII; Lydian II or V.
 2. About halfway, the voicing turns to stacked fifths on the same root: the floor, the root an octave up, the fifth, the ninth, and on top the thirteenth if it is a perfect fifth above the ninth and in the scale, otherwise the root an octave above the ninth.
 3. Swaps run faster, every 18 to 24 seconds.
-Log: "Drifting to the IV", "stacks fifths", then each swap.
+Log: "Evolve 1: drifting to the IV", "stacks fifths", then each swap.
 
 **Pass 2, "Weather": colour, density, home.**
 4. The pass opens on pass 1's last voicing and morphs home to the tonic's open fifths in its first 20 seconds, ending where the outro's held breath begins.
 5. Density, 50/50: thin (the two upper parts end one at a time, leaving the floor, root and fifth through the middle third of what is left, and swell back at least 3 bars before the outro; the thin and its return cross over 8 seconds) or thicken (a sixth part on top, held to the end). Where a thin doesn't fit (slow tempos, short passes) the pass thickens instead.
 6. Colour: Pads take a new instrument from the Tomba list at the start of pass 2, excluding the current one.
-Log: "Back to C Dorian, thinning" or "…, thickening", then the ⚡ REGEN instrument line for Pads.
+Log: "Evolve 2: home, thinning" or "Evolve 2: home, thickening", then the ⚡ REGEN instrument line for Pads.
 
 **Filter tides at the joins.** A tide in at pass 1 (dark at once, brightening over 70 percent of its 16 to 24 seconds) so the new drone swells in from dark and opens for the drift; a tide out at pass 2 (darkening 40 percent, holding 20, reopening 40, closing to 600 Hz) covering the instrument change. The reverse order would darken as the drift begins and leave the instrument change bare. The song's own automatic tides stay clear of the last 16 bars, so a pass has its join tide alone, in playback and in export. The tide lines read "Slow filter tide in - 19 secs" and "Slow filter tide out - 19 secs".
 

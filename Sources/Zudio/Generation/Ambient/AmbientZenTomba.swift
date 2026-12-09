@@ -354,7 +354,7 @@ enum AmbientZenTomba {
         let script = TombaScript(targets: targets, endStep: end, evolveUntilStep: end,
                                  evolveSeconds: fastEvolveSeconds, tempo: anchor.frame.tempo,
                                  scalePCs: scale(of: anchor), staggerOpen: false)
-        return (script, "Drifting to the \(roman(n.degree))")
+        return (script, "Evolve 1: drifting to the \(roman(n.degree))")
     }
 
     /// Pass 2, "Weather": struck on pass 1's last voicing, home to the tonic's open fifths in the
@@ -389,7 +389,7 @@ enum AmbientZenTomba {
         let script = TombaScript(targets: targets, endStep: end, evolveUntilStep: end - 4 * 16,
                                  evolveSeconds: bodyEvolveSeconds, tempo: anchor.frame.tempo,
                                  scalePCs: scale(of: anchor), staggerOpen: false)
-        let headline = "Back to \(anchor.frame.key) \(anchor.frame.mode.rawValue), \(density)"
+        let headline = "Evolve 2: home, \(density)"
         return (script, headline)
     }
 
