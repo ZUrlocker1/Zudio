@@ -17,11 +17,11 @@ This repository contains the macOS app source, implementation notes, and support
 
 **Watch a 5-minute demo (All styles):** [Zudio Demo](https://www.youtube.com/watch?v=WlyzVsseVH8) on YouTube
 
-[Download for macOS](https://github.com/ZUrlocker1/Zudio/releases/download/v3.5/Zudio-3.5.dmg) &nbsp; [Available for iPhone, iPad](https://apps.apple.com/us/app/zudio-music/id6762574335)
+[Download for macOS](https://github.com/ZUrlocker1/Zudio/releases/download/v3.6/Zudio-3.6.dmg) &nbsp; [Available for iPhone, iPad](https://apps.apple.com/us/app/zudio-music/id6762574335)
 
 Universal binary — runs natively on both Apple Silicon and Intel Macs. Download the DMG disk image file, open it, and drag Zudio to your Applications folder.
 
-**v3.5 (build 140, 2026-11-29) is the final version, as submitted to the App Store for the Dec 1 listing, with improved Chill horns.** Ambient gains a third substyle, **Ambient Zen**, a homage to Brian Eno's Music for Airports with breathing pads, a held drone, drifting bell loops and a slow journey of 7th chords. Ambient-Zen was inspired by Charles Vestal's AMB-1 firmware for the M-VAVE FM-1.
+**v3.6 (build 142, 2026-12-09) adds the Ambient Zen Tomba Drone, a single evolving pad drone in about a quarter of Ambient songs, plus minor improvements and fixes. It is in listening test, with an App Store build likely later in December.** v3.5 added a third substyle, **Ambient Zen**, a homage to Brian Eno's Music for Airports with breathing pads, a held drone, drifting bell loops and a slow journey of 7th chords. Ambient-Zen was inspired by Charles Vestal's AMB-1 firmware for the M-VAVE FM-1.
 
 There are also numerous improvements to regular Ambient and Ambient Piano to make them more melodic. 
 
