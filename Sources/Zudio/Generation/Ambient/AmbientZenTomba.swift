@@ -56,6 +56,10 @@ enum AmbientZenTomba {
     static let ruleID = "AMB-PADS-017"
     /// The tag on every line a Tomba drone writes to the log; regeneration and Evolve find them by it.
     static let logTag = "Tomba"
+    /// The tag on the drone's step annotations: empty, so a line reads "Move to the bVI" with no rule
+    /// name in front. A Tomba song has no other untagged annotation, so a Pads regen clears the old
+    /// drone's lines by this tag.
+    static let annotationTag = ""
     /// The Tomba dial's share of Zen songs: 45 percent, about 25 percent of Ambient, a little more
     /// than base Ambient (23) or Ambient Piano (22) (Zack, 2026-12-09).
     static let tombaShare = 0.45
@@ -235,7 +239,7 @@ enum AmbientZenTomba {
             stop(old, at: step + releaseSteps)
             slots[index] = new
             slots.sort()
-            log.append((step, "swaps to \(chordName(rootPC: rootPC, notes: slots))"))
+            log.append((step, "Swap to \(chordName(rootPC: rootPC, notes: slots))"))
         }
 
         func drawSwapGap() -> Int {
@@ -283,7 +287,7 @@ enum AmbientZenTomba {
             guard let last = targets.last, w.fifthInterval == 7, w.rootPC != last.rootPC,
                   step >= last.step + minGap, step + morph <= holdStep else { continue }
             targets.append(TombaTarget(step: step, rootPC: w.rootPC, voicing: .openFifth, parts: 5,
-                                       logText: "moves to the \(roman(w.degree))"))
+                                       logText: "Move to the \(roman(w.degree))"))
         }
         // Home: the tonic voicing by the held breath, even when the last root was already the tonic
         // (an evolve swap may have moved an upper part).
@@ -292,7 +296,7 @@ enum AmbientZenTomba {
         let homeStep  = Swift.max(lastStep + minGap, Swift.min(lastStart, holdStep - morph))
         if homeStep < endStep {
             targets.append(TombaTarget(step: homeStep, rootPC: tonic, voicing: .openFifth, parts: 5,
-                                       logText: "returns to the I"))
+                                       logText: "Return to the I"))
         }
         return TombaScript(targets: targets, endStep: endStep, evolveUntilStep: homeStep,
                            evolveSeconds: bodyEvolveSeconds, tempo: plan.tempo, scalePCs: scale,
@@ -310,7 +314,7 @@ enum AmbientZenTomba {
     static func annotations(_ log: [(step: Int, text: String)]) -> [Int: [GenerationLogEntry]] {
         var result: [Int: [GenerationLogEntry]] = [:]
         for line in log {
-            result[line.step / 16 * 16, default: []].append(GenerationLogEntry(tag: logTag, description: line.text))
+            result[line.step / 16 * 16, default: []].append(GenerationLogEntry(tag: annotationTag, description: line.text))
         }
         return result
     }
@@ -347,9 +351,9 @@ enum AmbientZenTomba {
         let stack = Swift.max(drift + morph, passBars / 2 * 16)
         var targets = [TombaTarget(step: 0, rootPC: tonic, voicing: .openFifth, parts: 5, logText: nil),
                        TombaTarget(step: drift, rootPC: n.pc, voicing: .openFifth, parts: 5,
-                                   logText: "moves to the \(roman(n.degree))")]
+                                   logText: "Move to the \(roman(n.degree))")]
         if stack + morph < end {
-            targets.append(TombaTarget(step: stack, rootPC: n.pc, voicing: .stackedFifths, parts: 5, logText: "stacks fifths"))
+            targets.append(TombaTarget(step: stack, rootPC: n.pc, voicing: .stackedFifths, parts: 5, logText: "Stack fifths"))
         }
         let script = TombaScript(targets: targets, endStep: end, evolveUntilStep: end,
                                  evolveSeconds: fastEvolveSeconds, tempo: anchor.frame.tempo,
@@ -378,13 +382,13 @@ enum AmbientZenTomba {
         var density = "thickening"
         if thin, back - rest >= quick {
             targets.append(TombaTarget(step: rest, rootPC: tonic, voicing: .openFifth, parts: 3,
-                                       logText: "thins to three parts", morphSeconds: thinSeconds))
+                                       logText: "Thin to three parts", morphSeconds: thinSeconds))
             targets.append(TombaTarget(step: Swift.max(rest + quick, settled + 2 * (back - settled) / 3), rootPC: tonic,
-                                       voicing: .openFifth, parts: 5, logText: "swells back in",
+                                       voicing: .openFifth, parts: 5, logText: "Swell back in",
                                        morphSeconds: thinSeconds))
             density = "thinning"
         } else if settled < end - 16 {
-            targets.append(TombaTarget(step: settled, rootPC: tonic, voicing: .openFifth, parts: 6, logText: "adds a top part"))
+            targets.append(TombaTarget(step: settled, rootPC: tonic, voicing: .openFifth, parts: 6, logText: "Add a top part"))
         }
         let script = TombaScript(targets: targets, endStep: end, evolveUntilStep: end - 4 * 16,
                                  evolveSeconds: bodyEvolveSeconds, tempo: anchor.frame.tempo,

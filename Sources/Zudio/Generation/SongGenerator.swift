@@ -2008,7 +2008,7 @@ struct SongGenerator {
         let outro = structure.outroSection.map { ", \($0.lengthBars) bar outro" } ?? ""
         log.append(GenerationLogEntry(tag: "Style", description: "Ambient Zen – \(frame.tempo) bpm\(outro)"))
         log.append(GenerationLogEntry(tag: "Chords", description:
-            "\(frame.key) \(frame.mode.rawValue) open fifths, roots from the chord drift"))
+            "\(frame.key) \(frame.mode.rawValue), drifting fifths"))
         log.append(GenerationLogEntry(tag: AmbientZenTomba.ruleID, description: ambientRuleDescription(AmbientZenTomba.ruleID)))
         var stepAnnotations = buildStepAnnotations(structure: structure, trackEvents: trackEvents,
                                                    frame: frame, isAmbient: true, includeDrumFills: false,
@@ -2832,7 +2832,7 @@ struct SongGenerator {
         if let lines = tombaRegenLines {
             var notes = newStepAnnotations ?? songState.stepAnnotations
             for key in notes.keys {
-                notes[key]?.removeAll { $0.tag == AmbientZenTomba.logTag }
+                notes[key]?.removeAll { $0.tag == AmbientZenTomba.annotationTag }
                 if notes[key]?.isEmpty == true { notes.removeValue(forKey: key) }
             }
             for (step, entries) in lines { notes[step, default: []].append(contentsOf: entries) }
