@@ -418,12 +418,12 @@ enum AmbientZenTomba {
         boundaries.first == step
     }
 
-    /// Pass 2's tide out starts this many bars before pass 2 (Zack, 2026-12-09; it started on the join), so
-    /// the filter is darkest as the Pads colour swaps and reopens onto the new pass. At 80 bpm four bars is
-    /// 12 seconds, so a 16 to 24 second tide is dark through its hold (40 to 60 percent of its length)
+    /// Pass 2's tide out starts this many bars before pass 2 (Zack, 2026-12-09; it started on the join, then 4 bars, trimmed to 3), so
+    /// the filter is darkest as the Pads colour swaps and reopens onto the new pass. At 72 bpm three bars is
+    /// 10 seconds, so a 16 to 24 second tide is dark through its hold (40 to 60 percent of its length)
     /// around the join. Pass 1's tide in stays on its join: it is dark at once, so a lead would only
     /// step dark in the middle of the drone.
-    static let tideLeadBars = 4
+    static let tideLeadBars = 3
 
     // MARK: - The space
 
