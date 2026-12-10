@@ -354,12 +354,9 @@ struct ContentView: View {
                             .progressViewStyle(.circular)
                             .padding(16)
                             .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 10))
-                    } else if appState.songState == nil && trackRowsHeight >= 300 {
-                        Text("Press Generate or Play to create a song")
-                            .font(.callout)
-                            .foregroundStyle(Color.white.opacity(0.5))
                     }
                 }
+                .overlayPreferenceValue(LaneBoundsKey.self) { lanes in emptySongHint(lanes, twoLines: false) }
                 // Clip overlay to track-row frame so "Press Generate" text doesn't escape
                 // into the top bar when track rows compress to 0px in compact window mode.
                 .clipped()
@@ -597,6 +594,23 @@ struct ContentView: View {
     }
 
     /// One playhead over all the track lanes (the ▼ handle on the top lane).
+    /// "Press Generate or Play" hint, centred on the MIDI lanes (not the whole row, which
+    /// includes the track header and effect chips).
+    private func emptySongHint(_ lanes: [Anchor<CGRect>], twoLines: Bool) -> some View {
+        GeometryReader { geo in
+            if appState.songState == nil && !appState.isGenerating && trackRowsHeight >= 300,
+               let first = lanes.first {
+                let r = lanes.dropFirst().reduce(geo[first]) { $0.union(geo[$1]) }
+                Text(twoLines ? "Press Generate or Play\nto create a song" : "Press Generate or Play to create a song")
+                    .font(.callout)
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(Color.white.opacity(0.5))
+                    .position(x: r.midX, y: r.midY)
+            }
+        }
+        .allowsHitTesting(false)
+    }
+
     private func trackPlayhead(_ lanes: [Anchor<CGRect>]) -> some View {
         TrackPlayheadOverlay(lanes: lanes, playback: appState.playback,
                              visibleBars: appState.visibleBars, barOffset: appState.visibleBarOffset,
@@ -774,14 +788,10 @@ struct ContentView: View {
                         .progressViewStyle(.circular)
                         .padding(16)
                         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 10))
-                } else if appState.songState == nil && trackRowsHeight >= 300 {
-                    // Two lines under 700pt so it fits inside the narrower MIDI lane
-                    Text(contentWidth < 700 ? "Press Generate or Play\nto create a song" : "Press Generate or Play to create a song")
-                        .font(.callout)
-                        .multilineTextAlignment(.center)
-                        .foregroundStyle(Color.white.opacity(0.5))
                 }
             }
+            // Two lines under 700pt so it fits inside the narrower MIDI lane
+            .overlayPreferenceValue(LaneBoundsKey.self) { lanes in emptySongHint(lanes, twoLines: contentWidth < 700) }
             .clipped()
 
             // Hide the generation log on iPad mini landscape — not enough vertical room
