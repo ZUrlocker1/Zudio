@@ -70,24 +70,22 @@ private let kGenerateHStackSpacing: CGFloat    = 6
 private let kRightBlockHStackSpacing: CGFloat  = 6
 private let kLogoFrameWidth: CGFloat           = 100   // 2:1 logo → 50pt tall; fits cleanly
 private let kModePickerWidth: CGFloat          = 218   // Song/Evolve/Endless — text-only now so 73pt each is fine
-private let kStylePickerWidth: CGFloat         = 220   // Ambient/Chill/Kosmic/Motorik — 55pt each
-private let kStyleVStackWidth: CGFloat         = 220   // must equal picker width so picker doesn't overflow into mood/key column
 private let kActionButtonWidth: CGFloat        = 100
 private let kMoodPickerWidth: CGFloat          = 100
 private let kKeyPickerWidth: CGFloat           = 90
 private let kBPMFieldWidth: CGFloat            = 40
 private let kHelpButtonWidth: CGFloat          = 44
 #else
-private let kMainHStackSpacing: CGFloat        = 10
-private let kGenerateHStackSpacing: CGFloat    = 14
-private let kRightBlockHStackSpacing: CGFloat  = 20
+// Spacings trimmed 2026-12-10 so the wide layout (needs ~1170pt) fits the 1175pt default window without clipping the top-left buttons.
+private let kMainHStackSpacing: CGFloat        = 6
+private let kGenerateHStackSpacing: CGFloat    = 10
+private let kRightBlockHStackSpacing: CGFloat  = 4
 private let kLogoFrameWidth: CGFloat           = 200
 private let kModePickerWidth: CGFloat          = 219   // Song(66)+Evolve(71)+Endless(81)+separators
 private let kModeSongWidth: CGFloat            = 66    // 18pt narrower than equal-split 84pt
 private let kModeEvolveWidth: CGFloat          = 71    // 13pt narrower than equal-split 84pt
 private let kModeEndlessWidth: CGFloat         = 81    // 3pt narrower than original 84pt
-private let kStylePickerWidth: CGFloat         = 245
-private let kStyleVStackWidth: CGFloat         = 210
+private let kStylePickerWidth: CGFloat         = 210   // StyleSegmentedControl draws exactly this wide (the native segmented control ignored a frame under 306pt)
 private let kActionButtonWidth: CGFloat        = 128
 private let kMoodPickerWidth: CGFloat          = 110
 private let kKeyPickerWidth: CGFloat           = 105
@@ -105,6 +103,50 @@ private struct NarrowTopBarRowStyle: ViewModifier {
     let narrow: Bool
     @ViewBuilder func body(content: Content) -> some View {
         if narrow { content.font(.system(size: 12)).controlSize(.small) } else { content }
+    }
+}
+#endif
+
+#if os(macOS)
+/// macOS style selector (Ambient / Chill / Kosmic / Motorik). A native segmented Picker has a fixed
+/// natural width of 306pt at this font and overflows any narrower frame, which put it on top of the
+/// Save Song button. This draws the same look at an exact width so the layout can reserve it.
+private struct StyleSegmentedControl: View {
+    let selection: MusicStyle
+    let onSelect: (MusicStyle) -> Void
+
+    private func label(_ style: MusicStyle) -> Text {
+        switch style {
+        case .ambient: return Text("A").underline() + Text("mbient")
+        case .chill:   return Text("C").underline() + Text("hill")
+        case .kosmic:  return Text("K").underline() + Text("osmic")
+        case .motorik: return Text("M").underline() + Text("otorik")
+        }
+    }
+
+    var body: some View {
+        let styles: [MusicStyle] = [.ambient, .chill, .kosmic, .motorik]
+        HStack(spacing: 0) {
+            ForEach(Array(styles.enumerated()), id: \.offset) { i, style in
+                let selected = style == selection
+                // Divider between segments, hidden next to the highlighted one like the native control
+                if i > 0 {
+                    Rectangle()
+                        .fill(Color(white: 0.5, opacity: (selected || styles[i - 1] == selection) ? 0 : 0.5))
+                        .frame(width: 0.5, height: 14)
+                }
+                label(style)
+                    .font(.system(size: 11))
+                    .foregroundStyle(Color.white)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(RoundedRectangle(cornerRadius: 5).fill(selected ? Color(white: 0.6, opacity: 0.85) : Color.clear))
+                    .contentShape(Rectangle())
+                    .onTapGesture { onSelect(style) }
+            }
+        }
+        .padding(1)
+        .background(RoundedRectangle(cornerRadius: 6).fill(Color(white: 0.2)))
+        .accessibilityElement(children: .contain)
     }
 }
 #endif
@@ -623,17 +665,9 @@ struct TopBarView: View {
 
                         // Left column: style picker + reset
                         VStack(alignment: .center, spacing: 6) {
-                            Picker("", selection: Binding(get: { appState.styleShown },
-                                                         set: { appState.chooseStyle($0) })) {
-                                (Text("A").underline() + Text("mbient")).tag(MusicStyle.ambient)
-                                (Text("C").underline() + Text("hill")).tag(MusicStyle.chill)
-                                (Text("K").underline() + Text("osmic")).tag(MusicStyle.kosmic)
-                                (Text("M").underline() + Text("otorik")).tag(MusicStyle.motorik)
-                            }
-                            .pickerStyle(.segmented)
-                            .tint(Color.gray)
-                            .font(.system(size: 11))
-                            .frame(width: kStylePickerWidth)
+                            StyleSegmentedControl(selection: appState.styleShown,
+                                                  onSelect: { appState.chooseStyle($0) })
+                                .frame(width: kStylePickerWidth, height: 24)
 
                             Button(action: { appState.resetTrackDefaults() }) {
                                 Label {
@@ -645,8 +679,7 @@ struct TopBarView: View {
                             .keyboardShortcut("r", modifiers: .command)
                             .help("Reset to clean state: clear song, restore defaults, re-detect audio (⌘R)")
                         }
-                        .frame(width: kStyleVStackWidth)
-                        .offset(x: 20)
+                        .frame(width: kStylePickerWidth)
 
                         // Right column: Mood above Key + BPM — hidden when window is too narrow
                         if contentWidth >= 850 {
@@ -709,7 +742,7 @@ struct TopBarView: View {
                     }
                     .font(.callout)
                     .padding(.top, 5)
-                    .padding(.trailing, 20)
+                    .padding(.trailing, 6)
                 }
                 #else
                 if contentWidth >= kNarrowTopBarWidth {

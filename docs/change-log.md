@@ -12,6 +12,8 @@
 
 - **Tomba low mode** — (2026-12-10, build 142) A quarter of Tomba songs play the drone low: every part but the floor drops an octave, topped by the root, and the Pads filter sits darker (450 to 2500 Hz); the log reads "Tomba Drone low". In half of Tomba songs Evolve 1 plays the other register, high or low, with the word added to its log line, and Evolve 2 returns to the song's own. Warm Swell now belongs to Tomba and Ambient Piano only, no longer to regular Zen.
 
+- **Smoother Mac resizing** — (2026-12-10, build 142) The style selector no longer overlaps Save Song while the window is resized. The Mac style selector is now drawn at an exact width so the layout can reserve its space.
+
 ## V 3.5 (Build 141)
 
 **Visualizer orbs start more spread out, and the style name stays in the song info row.**
