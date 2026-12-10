@@ -3682,7 +3682,7 @@ final class AppState: ObservableObject {
                             anchor: anchor, outroStartBar: outroStartBar,
                             pass1Events: pass1.trackEvents, pass1Bars: self.evolvePass1Bars,
                             pass2Events: state.trackEvents, pass2Bars: passBars,
-                            pass1Annotations: pass1.stepAnnotations)
+                            pass1Annotations: self.evolvePass1Annotations(pass1, anchor: anchor))
                         self.songState = extended
                     }
                 }
@@ -3730,7 +3730,8 @@ final class AppState: ObservableObject {
                     let extended = Self.buildExtendedState(
                         anchor: anchor, outroStartBar: outroStartBar,
                         pass1Events: pass1.trackEvents, pass1Bars: self.evolvePass1Bars,
-                        pass2Events: state.trackEvents, pass2Bars: passBars)
+                        pass2Events: state.trackEvents, pass2Bars: passBars,
+                        pass1Annotations: self.evolvePass1Annotations(pass1, anchor: anchor))
                     self.songState = extended
                     self.appendToLog([GenerationLogEntry(tag: "Upcoming",
                         description: "Evolving \(passBars) bars, new pads, rhythm",
@@ -3797,6 +3798,39 @@ final class AppState: ObservableObject {
         }
     }
 
+    /// Pass 1's step annotations for the extended state, with the join's own headline at the pass's
+    /// first step for Tomba and Ambient Piano. Those lines used to be appended once at the switch,
+    /// so a rewind to before the join never logged them again; as annotations they stream every
+    /// time the playhead reaches the join, and every rebuild of the extended state must carry them.
+    private func evolvePass1Annotations(_ pass1: SongState, anchor: SongState) -> [Int: [GenerationLogEntry]] {
+        var ann = pass1.stepAnnotations
+        var head: [GenerationLogEntry] = []
+        if anchor.isZenTomba {
+            head = pass1.generationLog.map { GenerationLogEntry(tag: "", description: $0.description, isTitle: false) }
+        } else if anchor.isAmbientPiano {
+            head = [GenerationLogEntry(tag: "",
+                description: "Evolve 1: shifting to \(anchor.frame.key) \(anchor.frame.mode.complementaryMode.rawValue)",
+                isTitle: false)]
+        }
+        if !head.isEmpty { ann[0] = head + (ann[0] ?? []) }
+        return ann
+    }
+
+    /// Pass 2's counterpart of evolvePass1Annotations.
+    private func evolvePass2Annotations(_ pass2: SongState, anchor: SongState) -> [Int: [GenerationLogEntry]] {
+        var ann = pass2.stepAnnotations
+        var head: [GenerationLogEntry] = []
+        if anchor.isZenTomba {
+            head = pass2.generationLog.map { GenerationLogEntry(tag: "", description: $0.description, isTitle: false) }
+        } else if anchor.isAmbientPiano {
+            head = [GenerationLogEntry(tag: "",
+                description: "Evolve 2: back to \(anchor.frame.key) \(anchor.frame.mode.rawValue)",
+                isTitle: false)]
+        }
+        if !head.isEmpty { ann[0] = head + (ann[0] ?? []) }
+        return ann
+    }
+
     private func doSwitchToEvolvePass1(_ pass1: SongState) {
         playback.evolveHandoverBar = nil
         guard let anchor = evolveAnchorState else { return }
@@ -3808,7 +3842,7 @@ final class AppState: ObservableObject {
         let outroStartBar = AppState.evolveJoinBar(anchor)
         let extended = Self.buildExtendedState(anchor: anchor, outroStartBar: outroStartBar,
                                                pass1Events: pass1.trackEvents, pass1Bars: evolvePass1Bars,
-                                               pass1Annotations: pass1.stepAnnotations)
+                                               pass1Annotations: evolvePass1Annotations(pass1, anchor: anchor))
         songState        = extended
         lastEmittedStep  = outroStartBar * 16 - 1
         visibleBarOffset = max(0, outroStartBar - Int(Double(visibleBars) * 0.15))
@@ -3818,17 +3852,9 @@ final class AppState: ObservableObject {
         // its loads by 80 ms, so it already ran in this order in effect.
         playback.loadAndPlay(state: extended, fromStep: outroStartBar * 16)
         playback.tombaFlipSteps = MixAutomation.tombaFlipSteps(for: anchor, boundaries: evolveBoundarySweepSteps())
-        if anchor.isZenTomba {
-            // Tomba pass 1: no instrument switch; the headline, then the pass's own lines at their bars.
-            let barTag = String(format: "Bar %03d", outroStartBar + 1)
-            appendToLog(pass1.generationLog.map { GenerationLogEntry(tag: barTag, description: $0.description, isTitle: false) })
-        } else if anchor.isAmbientPiano {
-            let comp   = anchor.frame.mode.complementaryMode
-            let barTag = String(format: "Bar %03d", outroStartBar + 1)
-            appendToLog([GenerationLogEntry(tag: barTag,
-                description: "Evolve 1: shifting to \(anchor.frame.key) \(comp.rawValue)",
-                isTitle: false)])
-        } else {
+        // Tomba and Ambient Piano: no instrument switch, and the headline streams from the extended
+        // state's annotations at the join (evolvePass1Annotations), so a rewind logs it again.
+        if !anchor.isZenTomba && !anchor.isAmbientPiano {
             switchEvolveInstrumentsAndLog(freshTracks: [kTrackLead1, kTrackLead2], pass: pass1)
         }
     }
@@ -3844,7 +3870,9 @@ final class AppState: ObservableObject {
         let extended = Self.buildExtendedState(anchor: anchor, outroStartBar: outroStartBar,
                                                pass1Events: pass1.trackEvents, pass1Bars: evolvePass1Bars,
                                                pass2Events: pass2.trackEvents, pass2Bars: evolvePass2Bars,
-                                               includeOutro: true, pass2Annotations: pass2.stepAnnotations)
+                                               includeOutro: true,
+                                               pass1Annotations: evolvePass1Annotations(pass1, anchor: anchor),
+                                               pass2Annotations: evolvePass2Annotations(pass2, anchor: anchor))
         let pass2StartBar = outroStartBar + evolvePass1Bars
         songState        = extended
         lastEmittedStep  = pass2StartBar * 16 - 1
@@ -3856,20 +3884,15 @@ final class AppState: ObservableObject {
         if anchor.isZenTomba {
             // Tomba pass 2: a new Pads colour from the Tomba list (Tomba's COLOR knob), logged as
             // ⚡ REGEN, then the instrument line, then the headline at its bar.
-            let barTag = String(format: "Bar %03d", pass2StartBar + 1)
             let swaps = switchEvolveInstruments(freshTracks: [kTrackPads], pass: pass2)
             var lines: [GenerationLogEntry] = []
             if !swaps.isEmpty {
                 lines.append(GenerationLogEntry(tag: "⚡ REGEN", description: kTrackNames[kTrackPads], isTitle: true))
             }
             lines += swaps.map(\.1)
-            lines += pass2.generationLog.map { GenerationLogEntry(tag: barTag, description: $0.description, isTitle: false) }
-            appendToLog(lines)
+            appendToLog(lines)   // the headline streams from the annotations (evolvePass2Annotations)
         } else if anchor.isAmbientPiano {
-            let barTag = String(format: "Bar %03d", pass2StartBar + 1)
-            appendToLog([GenerationLogEntry(tag: barTag,
-                description: "Evolve 2: back to \(anchor.frame.key) \(anchor.frame.mode.rawValue)",
-                isTitle: false)])
+            // The headline streams from the extended state's annotations at the join.
         } else {
             switchEvolveInstrumentsAndLog(freshTracks: [kTrackPads, kTrackRhythm], pass: pass2)
         }

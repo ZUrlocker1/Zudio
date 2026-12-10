@@ -8,6 +8,8 @@
 
 - **Tomba pass 2 tide leads its join** — (2026-12-09, build 142) On a Tomba song, Evolve's tide out now starts 3 bars before pass 2 instead of on it, so the filter is darkest as the Pads colour swaps and reopens onto the new pass. Pass 1's tide in stays on its join. The log line moves to the tide's own bar.
 
+- **Evolve join lines replay after a rewind** — (2026-12-10, build 142) On a Tomba or Ambient Piano song, the Evolve 1 and Evolve 2 headlines were written to the log once, at the moment of the switch, so rewinding to before the join and playing through it again logged nothing. They now stream from the song's bar annotations like every other line, and every rebuild of the Evolve timeline carries them.
+
 - **Tomba song titles** — (2026-12-09, build 142) Tomba songs get their own titles, the Zen shapes with a drone in the joke: "Drones for Dentists" (45%), drone spoofs such as Discreet Drones and Another Beige Hum (25%), place and fraction with an optional Drone (20%), drone-flavoured Oblique Strategies (10%). `AmbientZenTombaTitleGenerator`.
 
 - **Tomba low mode** — (2026-12-10, build 142) A quarter of Tomba songs play the drone low: every part but the floor drops an octave, topped by the root, and the Pads filter sits darker (450 to 2500 Hz); the log reads "Tomba Drone low". In half of Tomba songs Evolve 1 plays the other register, high or low, with the word added to its log line, and Evolve 2 returns to the song's own. Warm Swell now belongs to Tomba and Ambient Piano only, no longer to regular Zen.
