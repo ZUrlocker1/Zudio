@@ -2009,7 +2009,8 @@ struct SongGenerator {
         log.append(GenerationLogEntry(tag: "Style", description: "Ambient Zen – \(frame.tempo) bpm\(outro)"))
         log.append(GenerationLogEntry(tag: "Chords", description:
             "\(frame.key) \(frame.mode.rawValue), drifting fifths"))
-        log.append(GenerationLogEntry(tag: AmbientZenTomba.ruleID, description: ambientRuleDescription(AmbientZenTomba.ruleID)))
+        log.append(GenerationLogEntry(tag: AmbientZenTomba.ruleID, description: plan.dials.tombaLow
+            ? AmbientZenTomba.lowRuleDescription : ambientRuleDescription(AmbientZenTomba.ruleID)))
         var stepAnnotations = buildStepAnnotations(structure: structure, trackEvents: trackEvents,
                                                    frame: frame, isAmbient: true, includeDrumFills: false,
                                                    droneOnly: true)
@@ -2786,7 +2787,8 @@ struct SongGenerator {
         } else {
             for ruleID in usedRules.sorted() {
                 // No per-song draws in parentheses: the log stays short (Zack, 2026-11-02)
-                let desc = ruleDescription(ruleID, trackIndex: trackIndex)
+                var desc = ruleDescription(ruleID, trackIndex: trackIndex)
+                if ruleID == AmbientZenTomba.ruleID, zenPlan?.dials.tombaLow == true { desc = AmbientZenTomba.lowRuleDescription }
                 let tag  = (ruleID == "BASS-EVOL" || ruleID == "BASS-DEVOL") ? "BASS" : ambientPianoLogTag(ruleID)
                 regenLog.append(GenerationLogEntry(tag: tag, description: desc))
             }

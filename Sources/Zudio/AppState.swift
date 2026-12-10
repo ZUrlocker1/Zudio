@@ -2902,14 +2902,15 @@ final class AppState: ObservableObject {
                     return w.flatMap { Array(repeating: $0.0, count: $0.1) }.filter { $0 < poolCount }
                 }
                 switch trackIndex {
-                // Pads, in percent (Zack, 2026-11-22): the swells Warm Swell [7] 20, Glass Swell [9] 18,
-                // Strings 3 Swell [10] and Strings 5 Swell [11] 13 each (64 in all), and Warm Pad [4]
-                // and Fantasia [5] 13 each, FM Piano [6] 10. Halo Pad [2] and Halo Swell [8] are out of
-                // Zen's picks (Ambient Piano's and base Ambient's); they stay in the pool. Choir voices
+                // Pads, in percent (Zack, 2026-12-10): the swells Glass Swell [9] 22, Strings 3 Swell [10]
+                // and Strings 5 Swell [11] 16 each (54 in all), and Warm Pad [4] and Fantasia [5] 16
+                // each, FM Piano [6] 14. Warm Swell [7] left regular Zen's picks (its 20 percent
+                // spread over the rest) and is Tomba's and Ambient Piano's. Halo Pad [2] and Halo
+                // Swell [8] are out of Zen's picks (Ambient Piano's and base Ambient's); they stay in the pool. Choir voices
                 // are out of the pads and the picker (Zack, 2026-11-20): choir is on the pedal only, and
                 // the picker holds only instruments that Zen, base Ambient or Ambient Piano use.
                 case kTrackPads:
-                    let w: [(Int, Int)] = [(7, 20), (9, 18), (10, 13), (11, 13), (4, 13), (5, 13), (6, 10)]
+                    let w: [(Int, Int)] = [(9, 22), (10, 16), (11, 16), (4, 16), (5, 16), (6, 14)]
                     return w.flatMap { Array(repeating: $0.0, count: $0.1) }.filter { $0 < poolCount }
                 // Texture: Tonewheel [5], Synth Voice [6], Space Voice [7] and Solar Wind Swell [8], equal
                 // weights (Sine Swell [9] removed 2026-12-09: one plain tone).
@@ -3816,6 +3817,7 @@ final class AppState: ObservableObject {
         // cold-stop hit rang through the gap before the pass began (2026-10-19). The Mac defers
         // its loads by 80 ms, so it already ran in this order in effect.
         playback.loadAndPlay(state: extended, fromStep: outroStartBar * 16)
+        playback.tombaFlipSteps = MixAutomation.tombaFlipSteps(for: anchor, boundaries: evolveBoundarySweepSteps())
         if anchor.isZenTomba {
             // Tomba pass 1: no instrument switch; the headline, then the pass's own lines at their bars.
             let barTag = String(format: "Bar %03d", outroStartBar + 1)
@@ -3850,6 +3852,7 @@ final class AppState: ObservableObject {
         // Restart first, then switch instruments — see doSwitchToEvolvePass1. Here the gap was
         // pure silence: pass 1 has already ended, so nothing played until both loads finished.
         playback.loadAndPlay(state: extended, fromStep: pass2StartBar * 16)
+        playback.tombaFlipSteps = MixAutomation.tombaFlipSteps(for: anchor, boundaries: evolveBoundarySweepSteps())
         if anchor.isZenTomba {
             // Tomba pass 2: a new Pads colour from the Tomba list (Tomba's COLOR knob), logged as
             // ⚡ REGEN, then the instrument line, then the headline at its bar.

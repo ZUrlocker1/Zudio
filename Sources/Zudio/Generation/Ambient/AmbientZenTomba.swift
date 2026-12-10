@@ -36,6 +36,9 @@ struct TombaTarget: Sendable, Equatable {
     var chordLogTag: String? = nil
     /// The morph's length, when not Tomba's 20 seconds (pass 2's thin and its return: 8 seconds).
     var morphSeconds: Double? = nil
+    /// AMB-PADS-017 Tomba Drone low: every part but the floor an octave down. A target's own, so
+    /// Evolve 1 can play the other register and Evolve 2 can come back.
+    var low: Bool = false
 }
 
 /// Everything the generator plays: the targets (the first is the opening), the end, and the
@@ -66,6 +69,20 @@ enum AmbientZenTomba {
     /// The Tomba dial's share of Zen songs: 45 percent, about 25 percent of Ambient, a little more
     /// than base Ambient (23) or Ambient Piano (22) (Zack, 2026-12-09).
     static let tombaShare = 0.45
+    /// The share of Tomba songs on the low voicing: 25 percent (Zack, 2026-12-10, after a 50 percent
+    /// listening test). The rule line reads "Tomba Drone low".
+    static let tombaLowShare = 0.25
+    /// Evolve 1 plays the other register in half of Tomba songs (low becomes high, high becomes low);
+    /// Evolve 2 comes back. A coin from the anchor's seed, so both passes, a reload and the export agree.
+    static func flipsRegister(seed: UInt64) -> Bool {
+        var r = SeededRNG(seed: seed ^ 0x10B1_F11B_A017_5EED)
+        return r.nextDouble() < 0.5
+    }
+    static let lowRuleDescription = "Tomba Drone low"
+    /// The low drone's Pads filter: a base cutoff of 450 Hz ±15 percent sweeping up to 2500 Hz.
+    static let lowBaseHz: Float = 450
+    static let lowSweepTopHz: Float = 2500
+    static func registerWord(low: Bool) -> String { low ? "low" : "high" }
 
     // Tomba's numbers (section 17), in seconds.
     static let morphSeconds       = 20.0   // MORPH default
@@ -90,7 +107,7 @@ enum AmbientZenTomba {
     static func rootNote(_ pc: Int) -> Int { 52 + ((pc - 4 + 12) % 12) }
 
     /// A target's parts as MIDI notes, low to high.
-    static func pitches(rootPC: Int, voicing: TombaVoicing, parts: Int, scale: Set<Int>) -> [Int] {
+    static func pitches(rootPC: Int, voicing: TombaVoicing, parts: Int, scale: Set<Int>, low: Bool = false) -> [Int] {
         let r = rootNote(rootPC)
         var v: [Int]
         switch voicing {
@@ -100,6 +117,13 @@ enum AmbientZenTomba {
             let ninthOK = scale.contains((rootPC + 2) % 12)
             let sixthOK = ninthOK && scale.contains((rootPC + 9) % 12)
             v = [r - 24, r - 12, r - 5, ninthOK ? r + 2 : r, sixthOK ? r + 9 : r + 12]
+        }
+        if low {
+            // Every part but the floor drops an octave (the floor stays at 41 to 78 Hz, so small speakers
+            // keep the root), and the old root caps the chord: open fifths r-24, r-17, r-12, r-5, r.
+            var top = v[3]
+            if v.dropFirst().map({ $0 - 12 }).contains(top) { top = r + 7 }
+            v = Array(v.dropFirst().map { $0 - 12 }) + [top]
         }
         if parts >= 6 { v.append(v[v.count - 1] + 12) }   // a sixth part, an octave over the top
         if parts <= 3 { v = Array(v.prefix(3)) }
@@ -159,6 +183,7 @@ enum AmbientZenTomba {
         var sounding: [Int: (start: Int, velocity: UInt8)] = [:]
         var slots: [Int] = []          // the parts' notes, low to high
         var rootPC = first.rootPC
+        var low = first.low            // the register now sounding; a morph moves it
 
         func velocity() -> UInt8 {
             UInt8(velocityRange.lowerBound + rng.nextInt(upperBound: velocityRange.count))
@@ -186,7 +211,7 @@ enum AmbientZenTomba {
         }
 
         // The opening: struck together (a pass), or swelling in one at a time, low to high.
-        let opening = pitches(rootPC: first.rootPC, voicing: first.voicing, parts: first.parts, scale: script.scalePCs)
+        let opening = pitches(rootPC: first.rootPC, voicing: first.voicing, parts: first.parts, scale: script.scalePCs, low: first.low)
         for (k, p) in opening.enumerated() {
             start(p, at: first.step + (script.staggerOpen ? k * 32 / opening.count : 0))
         }
@@ -196,11 +221,12 @@ enum AmbientZenTomba {
         /// A morph: shared notes hold; the new ones enter one at a time between 5 and 35 percent of the
         /// way in, and the others end one at a time between 40 and 90 percent, so old and new overlap.
         func morph(to target: TombaTarget) {
-            let goal = pitches(rootPC: target.rootPC, voicing: target.voicing, parts: target.parts, scale: script.scalePCs)
+            let goal = pitches(rootPC: target.rootPC, voicing: target.voicing, parts: target.parts, scale: script.scalePCs, low: target.low)
             let morphSteps = morphLength(target)
             let leaving  = slots.filter { !goal.contains($0) }.sorted(by: >)
             let arriving = goal.filter { !slots.contains($0) }.sorted()
             rootPC = target.rootPC
+            low = target.low
             guard !leaving.isEmpty || !arriving.isEmpty else { slots = goal; return }
             var leftAt: [Int: Int] = [:]
             for (k, p) in leaving.enumerated() {
@@ -230,7 +256,7 @@ enum AmbientZenTomba {
         /// new note swells in as the old one fades. The floor, the low root and its fifth never move.
         func swap(at step: Int) {
             guard slots.count >= 4 else { return }
-            let r = rootNote(rootPC)
+            let r = rootNote(rootPC) - (low ? 12 : 0)
             let index = slots.count - 1 - rng.nextInt(upperBound: 2)
             let old = slots[index]
             let others = slots.enumerated().filter { $0.offset != index }.map(\.element)
@@ -287,14 +313,15 @@ enum AmbientZenTomba {
         let endStep  = plan.musicEndBar * 16
         let holdStep = plan.heldBreathStartBar * 16
         let tonic = plan.tonicPC
+        let low = plan.dials.tombaLow
         var targets = [TombaTarget(step: 0, rootPC: tonic, voicing: .openFifth, parts: 5,
-                                   logText: nil)]   // the rule line and Chords line already say it
+                                   logText: nil, low: low)]   // the rule line and Chords line already say it
         for w in plan.windows.dropFirst().dropLast() {
             let step = w.startBar * 16
             guard let last = targets.last, w.fifthInterval == 7, w.rootPC != last.rootPC,
                   step >= last.step + minGap, step + morph <= holdStep else { continue }
             targets.append(TombaTarget(step: step, rootPC: w.rootPC, voicing: .openFifth, parts: 5,
-                                       logText: nil, chordLogTag: "Chord shift"))
+                                       logText: nil, chordLogTag: "Chord shift", low: low))
         }
         // Home: the tonic voicing by the held breath, even when the last root was already the tonic
         // (an evolve swap may have moved an upper part).
@@ -303,7 +330,7 @@ enum AmbientZenTomba {
         let homeStep  = Swift.max(lastStep + minGap, Swift.min(lastStart, holdStep - morph))
         if homeStep < endStep {
             targets.append(TombaTarget(step: homeStep, rootPC: tonic, voicing: .openFifth, parts: 5,
-                                       logText: nil, chordLogTag: "Return"))
+                                       logText: nil, chordLogTag: "Return", low: low))
         }
         return TombaScript(targets: targets, endStep: endStep, evolveUntilStep: homeStep,
                            evolveSeconds: bodyEvolveSeconds, tempo: plan.tempo, scalePCs: scale,
@@ -356,16 +383,20 @@ enum AmbientZenTomba {
         let end   = passBars * 16
         let drift = 4 * 16
         let stack = Swift.max(drift + morph, passBars / 2 * 16)
-        var targets = [TombaTarget(step: 0, rootPC: tonic, voicing: .openFifth, parts: 5, logText: nil),
+        let flips = flipsRegister(seed: anchor.globalSeed)
+        let low   = anchor.isZenTombaLow != flips          // the register pass 1 plays
+        var targets = [TombaTarget(step: 0, rootPC: tonic, voicing: .openFifth, parts: 5, logText: nil, low: low),
                        TombaTarget(step: drift, rootPC: n.pc, voicing: .openFifth, parts: 5,
-                                   logText: nil, chordLogTag: "Chord shift")]
+                                   logText: nil, chordLogTag: "Chord shift", low: low)]
         if stack + morph < end {
-            targets.append(TombaTarget(step: stack, rootPC: n.pc, voicing: .stackedFifths, parts: 5, logText: "Stack fifths"))
+            targets.append(TombaTarget(step: stack, rootPC: n.pc, voicing: .stackedFifths, parts: 5,
+                                       logText: "Stack fifths", low: low))
         }
         let script = TombaScript(targets: targets, endStep: end, evolveUntilStep: end,
                                  evolveSeconds: fastEvolveSeconds, tempo: anchor.frame.tempo,
                                  scalePCs: scale(of: anchor), staggerOpen: false)
-        return (script, "Evolve 1: drifting to \(pcName(n.pc))")
+        // A flip names the register it plays: "Evolve 1: drifting to Bb high".
+        return (script, "Evolve 1: drifting to \(pcName(n.pc))" + (flips ? " " + registerWord(low: low) : ""))
     }
 
     /// Pass 2, "Weather": struck on pass 1's last voicing, home to the tonic's open fifths in the
@@ -378,8 +409,11 @@ enum AmbientZenTomba {
         let end   = passBars * 16
         let home  = 16
         let settled = home + morph
-        var targets = [TombaTarget(step: 0, rootPC: n.pc, voicing: .stackedFifths, parts: 5, logText: nil),
-                       TombaTarget(step: home, rootPC: tonic, voicing: .openFifth, parts: 5, logText: nil)]
+        // Pass 2 opens in the register pass 1 played and comes home to the song's own.
+        let flips   = flipsRegister(seed: anchor.globalSeed)
+        let songLow   = anchor.isZenTombaLow
+        var targets = [TombaTarget(step: 0, rootPC: n.pc, voicing: .stackedFifths, parts: 5, logText: nil, low: songLow != flips),
+                       TombaTarget(step: home, rootPC: tonic, voicing: .openFifth, parts: 5, logText: nil, low: songLow)]
         // The thin and its return cross over 8 seconds (an evolve swap's crossfade), not 20: a pass 2
         // of 16 to 20 bars has no room for two more 20-second morphs after the home one.
         let quick = Int((thinSeconds * Double(anchor.frame.tempo) / 15.0).rounded())
@@ -389,18 +423,20 @@ enum AmbientZenTomba {
         var density = "thickening"
         if thin, back - rest >= quick {
             targets.append(TombaTarget(step: rest, rootPC: tonic, voicing: .openFifth, parts: 3,
-                                       logText: "Thin to three parts", morphSeconds: thinSeconds))
+                                       logText: "Thin to three parts", morphSeconds: thinSeconds, low: songLow))
             targets.append(TombaTarget(step: Swift.max(rest + quick, settled + 2 * (back - settled) / 3), rootPC: tonic,
                                        voicing: .openFifth, parts: 5, logText: "Swell back in",
-                                       morphSeconds: thinSeconds))
+                                       morphSeconds: thinSeconds, low: songLow))
             density = "thinning"
         } else if settled < end - 16 {
-            targets.append(TombaTarget(step: settled, rootPC: tonic, voicing: .openFifth, parts: 6, logText: "Add a top part"))
+            targets.append(TombaTarget(step: settled, rootPC: tonic, voicing: .openFifth, parts: 6,
+                                       logText: "Add a top part", low: songLow))
         }
         let script = TombaScript(targets: targets, endStep: end, evolveUntilStep: end - 4 * 16,
                                  evolveSeconds: bodyEvolveSeconds, tempo: anchor.frame.tempo,
                                  scalePCs: scale(of: anchor), staggerOpen: false)
-        let headline = "Evolve 2: home, \(density)"
+        // A flip names the register it comes back to: "Evolve 2: home high, thinning".
+        let headline = "Evolve 2: home" + (flips ? " " + registerWord(low: songLow) : "") + ", \(density)"
         return (script, headline)
     }
 
@@ -440,12 +476,18 @@ enum AmbientZenTomba {
 
     /// The song's base cutoff for the Pads sweep: 1500 Hz ±15 percent, Tomba's filter weather. A pure
     /// function of the seed, so live playback and export agree.
-    static func baseCutoff(seed: UInt64) -> Float {
+    static func baseCutoff(seed: UInt64, low: Bool = false) -> Float {
         var r = SeededRNG(seed: seed ^ 0x70B8_A017_CE11_F17E)
-        return Float(1500 * (0.85 + 0.30 * r.nextDouble()))
+        return (low ? lowBaseHz : 1500) * Float(0.85 + 0.30 * r.nextDouble())
     }
     /// The sweep's top, after Tomba's FILTER knob.
     static let sweepTopHz: Float = 9000
+    /// The Pads sweep's floor and half range for a register: playback and export both read it, so
+    /// Evolve 1's flipped window sweeps the same in each.
+    static func sweepRange(seed: UInt64, low: Bool) -> (floor: Float, half: Float) {
+        let floor = baseCutoff(seed: seed, low: low)
+        return (floor, ((low ? lowSweepTopHz : sweepTopHz) - floor) / 2)
+    }
     /// The sweep's rate: one slow cycle about every 33 seconds.
     static let sweepHz: Double = 0.03
 }
@@ -455,4 +497,10 @@ extension SongState {
     /// track empty. Computed from the seed, so no copy method changes and a reload gives the same
     /// answer. It draws the dials, so read it once per song, never in the playback tick.
     var isZenTomba: Bool { isAmbientZen && AmbientZenDials.draw(seed: globalSeed).tomba }
+    /// A Tomba song on the low voicing (AMB-PADS-017 "Tomba Drone low").
+    var isZenTombaLow: Bool {
+        guard isAmbientZen else { return false }
+        let d = AmbientZenDials.draw(seed: globalSeed)
+        return d.tomba && d.tombaLow
+    }
 }

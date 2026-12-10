@@ -796,17 +796,17 @@ struct AmbientZenTombaTitleGenerator {
         "Dunwich Drone",         // Dunwich Beach, Autumn, 1960
         "Drone 1½",              // Ambient 1
         "Another Green Drone",   // Another Green World
-        "Low Battery Drone",
-        "Slow Release Drone",
-        "Fog Machine Hum",
-        "Hold That Note",
+        "Drone Giovanni",
+        "Dronestoevsky",
+        "Dronathan Seagull",
+        "Drone Quixote",
         "Nothing Much Drones",
         "Plead the Fifth",       // open fifths; also a joke
         "A Hard Day's Drone",    // A Hard Day's Night
-        "Drone Sweet Drone",     // Home Sweet Home
+        "Titus Androneicus",     // Ha ha
         "Stairway to Hum",       // Stairway to Heaven
         "Hotel Droneifornia",    // Hotel California
-        "Wish You Were Hum",     // Wish You Were Here
+        "Wish You Were Done",    // Wish You Were Here
         "Drone Ranger",          // The Lone Ranger
         "Drones on a Plane",     // Snakes on a Plane
         "Space Droneity",        // Space Oddity

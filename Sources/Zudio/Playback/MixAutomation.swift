@@ -77,6 +77,15 @@ enum MixAutomation {
         let kind: Kind
     }
 
+    /// The steps where Evolve 1 plays the other Tomba register, so the Pads filter follows it: from pass 1's
+    /// join tide to the start of pass 2 (the tide out leads pass 2 by `tideLeadBars`). `boundaries` are
+    /// `AppState.evolveBoundarySweepSteps`. Nil when the song isn't Tomba, doesn't flip, or isn't evolving.
+    static func tombaFlipSteps(for state: SongState, boundaries: [Int]) -> Range<Int>? {
+        guard boundaries.count == 2, state.isZenTomba,
+              AmbientZenTomba.flipsRegister(seed: state.globalSeed) else { return nil }
+        return boundaries[0] ..< boundaries[1] + AmbientZenTomba.tideLeadBars * 16
+    }
+
     /// Every automatic sweep or tide of a song, as `AppState.autoSweepSteps` fires them in playback.
     /// `extraSteps` are Evolve's pass-boundary sweeps (`AppState.evolveBoundarySweepSteps`): they
     /// belong to the play session, so the caller passes them; export of an evolved song does.

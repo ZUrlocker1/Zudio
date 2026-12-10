@@ -82,6 +82,9 @@ struct AmbientZenDials: Sendable, Equatable {
     /// section 17). 50 percent of Zen songs while testing (Zack, 2026-12-08). The last draw, so no
     /// other dial moves and a song that isn't Tomba plays as before.
     let tomba: Bool
+    /// AMB-PADS-017 Tomba Drone low (Zack, 2026-12-10): the drone an octave down, its filter near closed.
+    /// Drawn after the Tomba dial, so nothing earlier moves; read only when `tomba` is set.
+    let tombaLow: Bool
 
     static func draw(seed: UInt64) -> AmbientZenDials {
         var rng = SeededRNG(seed: SeededRNG.trackSeed(globalSeed: seed, trackIndex: AmbientZenPlan.dialsIndex))
@@ -127,13 +130,15 @@ struct AmbientZenDials: Sendable, Equatable {
         let padColourSeed = rng.next()
         // AMB-PADS-017 Tomba Drone (2026-12-09), last of all.
         let tomba = rng.nextDouble() < AmbientZenTomba.tombaShare
+        // The low voicing (2026-12-10), after it: half of Tomba songs while testing.
+        let tombaLow = rng.nextDouble() < AmbientZenTomba.tombaLowShare
         return AmbientZenDials(mode: mode, tempo: tempo, chordPaceSeconds: pace, breathLength: breath,
                                restlessness: restless, bellDensity: density,
                                echoSize: echo, pulse: pulse, outroBars: outro, endOffsets: offsets,
                                lead2SyncsLead1: lead2Sync, bassLow: bassLow, bellsLow: bellsLow,
                                echoCharacter: echoCharacter, echoAmount: echoAmount, cycle: cycle, lowTide: lowTide,
                                shellVoices: shellVoices, slowGlide: slowGlide,
-                               homeSixNine: homeSixNine, padColourSeed: padColourSeed, tomba: tomba)
+                               homeSixNine: homeSixNine, padColourSeed: padColourSeed, tomba: tomba, tombaLow: tombaLow)
     }
 
     /// The usual echo's three steps (Zack, 2026-11-24): light below 0.8118 echo size (35 percent of songs), medium to 0.8647 (30), long above (20); deep is the other 15.

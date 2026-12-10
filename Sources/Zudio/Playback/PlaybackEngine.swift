@@ -1384,8 +1384,14 @@ final class PlaybackEngine: ObservableObject {
     nonisolated(unsafe) private var zenDials: AmbientZenDials? = nil
     /// AMB-PADS-017 Tomba Drone: the Pads take their own echo, breathing and sweep (section 17).
     nonisolated(unsafe) private var cachedIsZenTomba: Bool = false
-    /// A Tomba song's Pads sweep floor: its weathered base cutoff.
-    nonisolated(unsafe) private var tombaSweepFloor: Float = 1500
+    /// A Tomba song's Pads sweep ranges: its own register's, and the other register's for Evolve 1's flip.
+    nonisolated(unsafe) private var tombaSweepHome  = AmbientZenTomba.sweepRange(seed: 0, low: false)
+    nonisolated(unsafe) private var tombaSweepOther = AmbientZenTomba.sweepRange(seed: 0, low: true)
+    /// A Tomba song on the low voicing: its Pads sweep stays low and dark (AMB-PADS-017 low).
+    nonisolated(unsafe) private var cachedIsZenTombaLow: Bool = false
+    /// The steps where Evolve 1 plays the other Tomba register: the Pads sweep takes the other register's
+    /// range there. Set by AppState as each Evolve pass begins; cleared whenever a song is loaded.
+    nonisolated(unsafe) var tombaFlipSteps: Range<Int>? = nil
     nonisolated(unsafe) private var cachedIsKosmicDrift:    Bool  = false
     nonisolated(unsafe) private var cachedIsKosmicSpace:    Bool  = false
     // The song's current drum rule is KOS-DRUM-005 Electric Buddha Pulse (set with songState).
@@ -1988,7 +1994,11 @@ final class PlaybackEngine: ObservableObject {
         cachedIsAmbientZen   = enabled && songState?.isAmbientZen == true
         zenDials = cachedIsAmbientZen ? songState.map { AmbientZenDials.draw(seed: $0.globalSeed) } : nil
         cachedIsZenTomba = zenDials?.tomba == true
-        tombaSweepFloor  = AmbientZenTomba.baseCutoff(seed: songState?.globalSeed ?? 0)
+        cachedIsZenTombaLow = zenDials?.tomba == true && zenDials?.tombaLow == true
+        tombaFlipSteps   = nil
+        let tombaSeed = songState?.globalSeed ?? 0
+        tombaSweepHome  = AmbientZenTomba.sweepRange(seed: tombaSeed, low: cachedIsZenTombaLow)
+        tombaSweepOther = AmbientZenTomba.sweepRange(seed: tombaSeed, low: !cachedIsZenTombaLow)
         reverbLargeLowCut.auAudioUnit.shouldBypassEffect = true
         if !enabled {
             for i in 0..<lowEQs.count { lowEQs[i].bands[1].bypass = true }
@@ -2782,12 +2792,16 @@ final class PlaybackEngine: ObservableObject {
     /// Ambient Zen's Pads sweep runs 1000 to 3000 Hz; every other track keeps the Ambient table.
     /// A Tomba song's Pads sweep runs from its weathered base cutoff to about 9 kHz at 0.03 Hz,
     /// after Tomba's FILTER knob (AMB-PADS-017).
+    /// A Tomba song's Pads sweep range: its register's, or the other register's inside Evolve 1's flip window.
+    private func tombaPadSweep() -> (floor: Float, half: Float) {
+        tombaFlipSteps?.contains(currentStep) == true ? tombaSweepOther : tombaSweepHome
+    }
     private func ambientSweepFloorFor(_ i: Int) -> Float {
-        if cachedIsZenTomba && i == kTrackPads { return tombaSweepFloor }
+        if cachedIsZenTomba && i == kTrackPads { return tombaPadSweep().floor }
         return cachedIsAmbientZen && i == kTrackPads ? 1000 : ambientSweepFloor[i]
     }
     private func ambientSweepHalfRangeFor(_ i: Int) -> Float {
-        if cachedIsZenTomba && i == kTrackPads { return (AmbientZenTomba.sweepTopHz - tombaSweepFloor) / 2 }
+        if cachedIsZenTomba && i == kTrackPads { return tombaPadSweep().half }
         return cachedIsAmbientZen && i == kTrackPads ? 1000 : ambientSweepHalfRange[i]
     }
     private func ambientSweepPhaseIncFor(_ i: Int) -> Double {

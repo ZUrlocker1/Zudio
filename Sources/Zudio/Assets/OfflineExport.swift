@@ -263,6 +263,7 @@ enum OfflineExport {
         // sweeps and tides, and the Ambient Zen swell the pad filter follows.
         let sweeps  = MixAutomation.filterSweeps(for: state, extraSteps: evolveSweepSteps)
         let zenSwell = MixAutomation.zenSwell(for: state)
+        let tombaFlip = MixAutomation.tombaFlipSteps(for: state, boundaries: evolveSweepSteps)
 
         // Every track feeds one bus whose volume is the master fade, so the texture (which plays
         // on its own engine live, outside the master) stays out of it.
@@ -276,7 +277,7 @@ enum OfflineExport {
             let trackIdx = samplers[i].trackIdx
             let snap = trackIdx < snapshots.count ? snapshots[trackIdx] : Self.silentSnapshot
             chains.append(ExportTrackChain(snap: snap, trackIdx: trackIdx, state: state, sps: sps,
-                                           sweeps: sweeps, zenSwell: zenSwell,
+                                           sweeps: sweeps, zenSwell: zenSwell, tombaFlip: tombaFlip,
                                            engine: fxEngine, destination: fxBus, format: avFormat))
         }
 
@@ -439,7 +440,7 @@ enum OfflineExport {
                 trackEngine.attach(stemBus)
                 trackEngine.connect(stemBus, to: trackEngine.mainMixerNode, format: avFormat)
                 let chain = ExportTrackChain(snap: snap, trackIdx: trackIdx, state: state, sps: sps,
-                                             sweeps: sweeps, zenSwell: zenSwell,
+                                             sweeps: sweeps, zenSwell: zenSwell, tombaFlip: tombaFlip,
                                              engine: trackEngine, destination: stemBus, format: avFormat)
 
                 try trackEngine.enableManualRenderingMode(.offline, format: avFormat,
@@ -635,6 +636,8 @@ enum OfflineExport {
         private let sps: Double
         private let sweeps: [MixAutomation.FilterSweep]
         private let zenSwell: [Double]
+        /// Evolve 1's other-register Pads sweep on a flipping Tomba song: the steps it covers and its range.
+        private let tombaFlip: (steps: Range<Int>, floor: Float, half: Float)?
 
         // Automation
         private var envelope: PadEnvelope?                  // Chill Pads or an Ambient bass/pads swell
@@ -652,7 +655,7 @@ enum OfflineExport {
         }
 
         init(snap: PlaybackEngine.TrackEffectSnapshot, trackIdx: Int, state: SongState, sps: Double,
-             sweeps: [MixAutomation.FilterSweep], zenSwell: [Double],
+             sweeps: [MixAutomation.FilterSweep], zenSwell: [Double], tombaFlip: Range<Int>?,
              engine: AVAudioEngine, destination: AVAudioNode, format: AVAudioFormat) {
             self.snap = snap
             self.trackIdx = trackIdx
@@ -660,6 +663,12 @@ enum OfflineExport {
             self.sps = sps
             self.sweeps = sweeps
             self.zenSwell = zenSwell
+            if let steps = tombaFlip, trackIdx == kTrackPads {
+                let other = AmbientZenTomba.sweepRange(seed: state.globalSeed, low: !state.isZenTombaLow)
+                self.tombaFlip = (steps, other.floor, other.half)
+            } else {
+                self.tombaFlip = nil
+            }
 
             isChillPads   = state.style == .chill && trackIdx == kTrackPads
             let ambientSwell = state.style == .ambient && !state.isAmbientZen
@@ -840,7 +849,9 @@ enum OfflineExport {
                 if isChillPads, let on = envelope?.lastOn(after: t0, through: t1) {
                     sweepPhase = -.pi / 2 + 2 * .pi * Double(snap.sweepHz) * (t1 - on)
                 }
-                setCutoff(snap.sweepFloor + snap.sweepHalfRange * Float(1 + sin(sweepPhase)))
+                var floor = snap.sweepFloor, half = snap.sweepHalfRange
+                if let flip = tombaFlip, flip.steps.contains(Int(tm / sps)) { (floor, half) = (flip.floor, flip.half) }
+                setCutoff(floor + half * Float(1 + sin(sweepPhase)))
             }
         }
     }

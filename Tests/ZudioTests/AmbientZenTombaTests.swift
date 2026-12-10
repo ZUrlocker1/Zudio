@@ -51,6 +51,37 @@ import Foundation
         }
     }
 
+    /// The low drone and the Evolve register flip: low is about a quarter of Tomba songs, the flip is half,
+    /// Evolve 1 names the register it plays only when it flips, and Evolve 2 names the one it returns to.
+    @Test func lowDroneAndEvolveFlip() {
+        let songs = tombaSongs(40)
+        let low = songs.filter(\.isZenTombaLow).count
+        #expect(low > 3 && low < 20, "low songs: \(low) of 40")
+        var flips = 0
+        for s in songs {
+            let flip = AmbientZenTomba.flipsRegister(seed: s.globalSeed)
+            if flip { flips += 1 }
+            let p1 = AmbientZenTomba.evolvePass(anchor: s, pass: 1, passBars: 36).generationLog[0].description
+            let p2 = AmbientZenTomba.evolvePass(anchor: s, pass: 2, passBars: 18).generationLog[0].description
+            let p1Word = flip ? (s.isZenTombaLow ? "high" : "low") : nil
+            let p2Word = flip ? (s.isZenTombaLow ? "low" : "high") : nil
+            for (text, word) in [(p1, p1Word), (p2, p2Word)] {
+                for w in ["low", "high"] { #expect(text.contains(w) == (w == word), "seed \(s.globalSeed): \(text)") }
+            }
+        }
+        #expect(flips > 8 && flips < 32, "flips: \(flips) of 40")
+        // A low voicing keeps the floor, stays ascending with no repeated note, and sits under the high one.
+        let scalePCs: Set<Int> = [0, 2, 4, 5, 7, 9, 11]
+        for pc in 0..<12 {
+            for v in [TombaVoicing.openFifth, .stackedFifths] {
+                let hi = AmbientZenTomba.pitches(rootPC: pc, voicing: v, parts: 5, scale: scalePCs)
+                let lo = AmbientZenTomba.pitches(rootPC: pc, voicing: v, parts: 5, scale: scalePCs, low: true)
+                #expect(lo.count == 5 && lo == lo.sorted() && Set(lo).count == 5, "pc \(pc): \(lo)")
+                #expect(lo[0] == hi[0] && lo.last! <= hi.last!, "pc \(pc): \(lo) vs \(hi)")
+            }
+        }
+    }
+
     @Test func evolvePassesAreCleanAndLogOnce() {
         for s in tombaSongs(8) {
             for (pass, bars) in [(1, 36), (2, 18)] {
