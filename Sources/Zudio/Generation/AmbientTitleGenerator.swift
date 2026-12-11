@@ -742,7 +742,7 @@ struct AmbientZenTitleGenerator {
     // 4. Oblique Strategies, Eno and Peter Schmidt's card deck, and Eno's sayings.
     static let obliqueTwists = [
         "Honor Thy Nap", "Use an Old Idea", "Do Nothing Longer", "Gardening, Not Art",
-        "Emphasise the Naps", "Repetition Is Fine", "Ask Your Mother", "Eschew Obfuscation", "Add All The Things", "None Of The Above", "Melody As Rhythm", "Rhythm As Melody", "Chords As Knowledge", "Code Is Music", "Love Is Not Random", "Loops Are Not Music", "Scales Not Needed", "Add More Drones","Add Sus4♭9 Chords",
+        "Emphasise the Naps", "Repetition Is Fine", "Ask Your Mother", "Eschew Obfuscation", "Add All The Things", "None Of The Above", "Melody As Rhythm", "Rhythm As Melody", "Chords As Knowledge", "Code Is Music", "Love Is Not Random", "Loops Are Not Music", "Scales Not Needed", "Add More Drones","Add Sus4♭9 Chords", "Coffee Is The Best",
         "Only One Element", "Water Flowing", "Discard an Axiom", "Go Slowly All Over",
     ].filter { $0.count <= maxLength }
 }
@@ -764,9 +764,9 @@ struct AmbientZenTombaTitleGenerator {
     static func generate(rng: inout SeededRNG) -> String {
         let roll = rng.nextDouble()
         let title: String
-        if roll < 0.45 {
+        if roll < 0.20 {
             title = "Drones for " + pick(dronePlaces, &rng)
-        } else if roll < 0.70 {
+        } else if roll < 0.75 {
             title = pick(spoofs, &rng)
         } else if roll < 0.90 {
             let place = pick(AmbientZenTitleGenerator.fractionPlaces, &rng)
@@ -794,14 +794,12 @@ struct AmbientZenTombaTitleGenerator {
         "Lux Drone",             // Lux
         "Oat Milk Tone",        // Small Craft on a Milk Sea
         "Dunwich Drone",         // Dunwich Beach, Autumn, 1960
-        "Drone 1½",              // Ambient 1
+        "Drone 2½",              // Ambient 1
         "Another Green Drone",   // Another Green World
         "Drone Giovanni",
         "Dronestoevsky",
         "Dronathan Seagull",
         "Drone Quixote",
-        "Nothing Much Drones",
-        "Plead the Fifth",       // open fifths; also a joke
         "A Hard Day's Drone",    // A Hard Day's Night
         "Titus Androneicus",     // Ha ha
         "Stairway to Hum",       // Stairway to Heaven
@@ -822,7 +820,7 @@ struct AmbientZenTombaTitleGenerator {
 
     static let obliqueTwists = [
         "Add More Drones", "Only One Element", "Do Nothing Longer", "Drone Slowly All Over",
-        "Repetition Is Fine", "Coffee Flowing", "Honor Thy Drone", "One Note Is Plenty",
-        "Hold the Note",
+        "Repetition Is Fine", "Coffee Flowing", "Honor Thy Drone", "One Note Is Plenty", "Add Coffee",
+        "Hold That Note",
     ].filter { $0.count <= maxLength }
 }
