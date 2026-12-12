@@ -10,11 +10,13 @@
 
 - **Evolve join lines replay after a rewind** — (2026-12-10, build 142) On a Tomba or Ambient Piano song, the Evolve 1 and Evolve 2 headlines were written to the log once, at the moment of the switch, so rewinding to before the join and playing through it again logged nothing. They now stream from the song's bar annotations like every other line, and every rebuild of the Evolve timeline carries them.
 
-- **Tomba song titles** — (2026-12-09, build 142) Tomba songs get their own titles, the Zen shapes with a drone in the joke: "Drones for Dentists" (45%), drone spoofs such as Discreet Drones and Another Beige Hum (25%), place and fraction with an optional Drone (20%), drone-flavoured Oblique Strategies (10%). `AmbientZenTombaTitleGenerator`.
+- **Tomba song titles** — (2026-12-09, build 142) Tomba songs get their own titles, the Zen shapes with a drone in the joke: drone spoofs such as Discreet Drones and Another Beige Hum (55%), "Drones for Dentists" (20%), place and fraction with an optional Drone (15%), drone-flavoured Oblique Strategies (10%). `AmbientZenTombaTitleGenerator`.
 
 - **Tomba low mode** — (2026-12-10, build 142) A quarter of Tomba songs play the drone low: every part but the floor drops an octave, topped by the root, and the Pads filter sits darker (450 to 2500 Hz); the log reads "Tomba Drone low". In half of Tomba songs Evolve 1 plays the other register, high or low, with the word added to its log line, and Evolve 2 returns to the song's own. Warm Swell now belongs to Tomba and Ambient Piano only, no longer to regular Zen.
 
 - **Smoother Mac resizing** — (2026-12-10, build 142) The style selector no longer overlaps Save Song while the window is resized. The Mac style selector is now drawn at an exact width so the layout can reserve its space.
+
+- **Endless style mix** — (2026-12-11, build 142) Ambient gains direct routes from Kosmic and Motorik, and Motorik returns mostly to Kosmic. Long-run mix is now about Ambient 24 / Chill 21 / Kosmic 31 / Motorik 24 (was 21 / 27 / 28 / 24). `decideNextStyle`; table in docs/continuous-play.md.
 
 ## V 3.5 (Build 141)
 

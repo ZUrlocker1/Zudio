@@ -38,10 +38,14 @@ Ambient  ←→  Chill  ←→  Kosmic  ←→  Motorik
 
 Movement is normally ±1 step, but the exact probabilities are **asymmetric per side** — tuned (2026) to hit a target style mix rather than a flat/symmetric split:
 
-- **Ambient**: ~75% → Chill, ~25% → Kosmic (two-step escape valve, breaks ping-pong traps)
-- **Chill**: ~88% → Ambient, ~12% → Kosmic (forward valve — occasional direct advance)
-- **Kosmic**: ~90% → Motorik, ~10% → Chill
-- **Motorik**: ~60% → Kosmic, ~40% → Chill (two-step escape valve, mirrors Ambient's)
+**Retune 2026-12-11 (current):** steady state about Ambient 24 / Chill 21 / Kosmic 31 / Motorik 24, because Ambient (Zen, Tomba, piano) became a favourite and Kosmic another. Ambient was structurally capped at Chill's share, so Kosmic and Motorik gained direct valves to Ambient; Motorik's step to Chill was cut to 10% so it returns mostly to Kosmic. Found by simulating the chain (exact stationary distribution, shift timing and pair-streak caps included).
+
+- **Ambient**: 70% → Chill, 30% → Kosmic
+- **Chill**: 95% → Ambient, 5% → Kosmic
+- **Kosmic**: 85% → Motorik, 15% → Ambient (no step to Chill any more)
+- **Motorik**: 75% → Kosmic, 10% → Chill, 15% → Ambient
+
+The percentages in the paragraphs below describe the earlier tuning, including the claim that Ambient can never exceed Chill; both are superseded.
 
 **Retune 2026-10-19:** Chill (with Soho) became much stronger, so the mix moved from Ambient 19.5 / Chill 24 / Kosmic 32 / Motorik 24.5 to roughly 21 / 27 / 28 / 24, found by simulating the chain with a search over the four valves. Chill is now fed mostly by Motorik's larger escape valve (40%); Kosmic's own inward step shrank to 10%. A side effect is shorter Kosmic/Motorik streaks (median 6 songs, down from 9; worst case still 14). The paragraphs below describe the earlier tuning and its reasoning; the figures in them are superseded by the list above.
 

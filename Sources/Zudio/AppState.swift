@@ -2369,35 +2369,39 @@ final class AppState: ObservableObject {
         }
         // Style-mix tuning: asymmetric per-side probabilities, chosen and verified by simulating
         // the underlying Markov chain, to hit a target steady-state mix of roughly Ambient 21% /
-        // Chill 27% / Kosmic 28% / Motorik 24% (retuned 2026-10-19: Chill is stronger with Soho). Ambient/Motorik each have a two-step "escape
+        // Chill 27% / Kosmic 28% / Motorik 24% (superseded, see below) (retuned 2026-10-19: Chill is stronger with Soho). Retuned again 2026-12-11 to Ambient 24 / Chill 21 / Kosmic 31 / Motorik 24 by adding Ambient valves from Kosmic and Motorik. Ambient/Motorik each have a two-step "escape
         // valve" (a chance to jump past their neighbor straight to Kosmic/Chill) that bounds how
         // long the walk can get stuck oscillating within one pair of adjacent styles; the
         // pair-streak cap below is a hard backstop for the rare case where the valves alone aren't
-        // enough. Full derivation, the structural constraints this target runs into (Ambient can
-        // never exceed Chill's share; Chill can never go below 22.5%), and the tuning history are
+        // enough. Full derivation, the structural constraints this target runs into (before 2026-12-11 Ambient
+        // could never exceed Chill's share; the Kosmic and Motorik valves to Ambient lifted that), and the tuning history are
         // all in docs/continuous-play.md — worth reading before changing any number here.
-        let crossStep: Int      // step that crosses into the other pair
-        let sameStep: Int       // step that stays within the current pair
-        let crossProbability: Double
+        // Each side lists its steps as (cumulative probability, step); the last entry catches the
+        // rest. forcedStep is the step the pair-streak cap uses to cross into the other pair.
+        let rolls: [(Double, Int)]
+        let forcedStep: Int
         if atLeft {
-            // Ambient: ~75% → Chill (adjacent), ~25% → Kosmic (escape valve, breaks ping-pong traps).
-            crossStep = 2; sameStep = 1; crossProbability = 0.25
+            // Ambient: 70% -> Chill (adjacent), 30% -> Kosmic (escape valve).
+            rolls = [(0.70, 1), (1.0, 2)]; forcedStep = 2
         } else if atRight {
-            // Motorik: ~60% → Kosmic (adjacent), ~40% → Chill (escape valve, breaks long
-            // Kosmic/Motorik-only streaks).
-            crossStep = -2; sameStep = -1; crossProbability = 0.40
+            // Motorik: 75% -> Kosmic, 10% -> Chill, 15% -> Ambient (two escape valves).
+            rolls = [(0.75, -1), (0.85, -2), (1.0, -3)]; forcedStep = -2
         } else if endlessStyleIndex < endlessStyleAxis.count / 2 {
-            // Chill: ~88% → Ambient (adjacent), ~12% → Kosmic (forward valve — occasional direct
-            // advance, restoring some of the original design's two-way movement).
-            crossStep = 1; sameStep = -1; crossProbability = 0.12
+            // Chill: 95% -> Ambient (adjacent), 5% -> Kosmic (forward valve).
+            rolls = [(0.95, -1), (1.0, 1)]; forcedStep = 1
         } else {
-            // Kosmic: ~90% outward (toward Motorik, same pair), ~10% inward (toward Chill, crosses pair).
-            crossStep = -1; sameStep = 1; crossProbability = 0.10
+            // Kosmic: 85% -> Motorik, 15% -> Ambient (new 2026-12-11: Ambient is also reachable
+            // from Kosmic and Motorik, so its share is no longer capped by Chill's).
+            rolls = [(0.85, 1), (1.0, -2)]; forcedStep = -1
         }
         let pairStreakCap = currentPair == 0 ? 8 : 12   // smaller cap for Ambient+Chill
-        let step = songsInCurrentPair >= pairStreakCap
-            ? crossStep
-            : (Double.random(in: 0..<1) < crossProbability ? crossStep : sameStep)
+        let step: Int
+        if songsInCurrentPair >= pairStreakCap {
+            step = forcedStep
+        } else {
+            let roll = Double.random(in: 0..<1)
+            step = rolls.first(where: { roll < $0.0 })?.1 ?? rolls[rolls.count - 1].1
+        }
         endlessStyleIndex   = max(0, min(endlessStyleAxis.count - 1, endlessStyleIndex + step))
         songsInCurrentStyle = 1
         let newPair = endlessStyleIndex < endlessStyleAxis.count / 2 ? 0 : 1
