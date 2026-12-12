@@ -2356,10 +2356,15 @@ final class AppState: ObservableObject {
         let atLeft  = endlessStyleIndex == 0
         let atRight = endlessStyleIndex == endlessStyleAxis.count - 1
         let currentPair = endlessStyleIndex < endlessStyleAxis.count / 2 ? 0 : 1   // 0 = Ambient+Chill, 1 = Kosmic+Motorik
+        // Shift odds after song 1 and song 2 in a style (always after song 3). Kosmic runs are
+        // shorter and Ambient runs longer than the 30/50 default (2026-12-11 style-mix retune).
+        let style = endlessStyleAxis[endlessStyleIndex]
+        let shiftAfterOne: Double = style == .kosmic ? 0.40 : style == .ambient ? 0.20 : 0.30
+        let shiftAfterTwo: Double = style == .kosmic ? 0.60 : style == .ambient ? 0.40 : 0.50
         let shiftNow: Bool
         switch songsInCurrentStyle {
-        case 1:  shiftNow = Double.random(in: 0..<1) < 0.30
-        case 2:  shiftNow = Double.random(in: 0..<1) < 0.50
+        case 1:  shiftNow = Double.random(in: 0..<1) < shiftAfterOne
+        case 2:  shiftNow = Double.random(in: 0..<1) < shiftAfterTwo
         default: shiftNow = true
         }
         if !shiftNow {
@@ -2369,7 +2374,7 @@ final class AppState: ObservableObject {
         }
         // Style-mix tuning: asymmetric per-side probabilities, chosen and verified by simulating
         // the underlying Markov chain, to hit a target steady-state mix of roughly Ambient 21% /
-        // Chill 27% / Kosmic 28% / Motorik 24% (superseded, see below) (retuned 2026-10-19: Chill is stronger with Soho). Retuned again 2026-12-11 to Ambient 24 / Chill 21 / Kosmic 31 / Motorik 24 by adding Ambient valves from Kosmic and Motorik. Ambient/Motorik each have a two-step "escape
+        // Chill 27% / Kosmic 28% / Motorik 24% (superseded, see below) (retuned 2026-10-19: Chill is stronger with Soho). Retuned again 2026-12-11 to Ambient 26 / Chill 20 / Kosmic 28 / Motorik 25 by adding Ambient valves from Kosmic and Motorik. Ambient/Motorik each have a two-step "escape
         // valve" (a chance to jump past their neighbor straight to Kosmic/Chill) that bounds how
         // long the walk can get stuck oscillating within one pair of adjacent styles; the
         // pair-streak cap below is a hard backstop for the rare case where the valves alone aren't

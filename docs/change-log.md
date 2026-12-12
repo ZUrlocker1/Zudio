@@ -16,7 +16,7 @@
 
 - **Smoother Mac resizing** — (2026-12-10, build 142) The style selector no longer overlaps Save Song while the window is resized. The Mac style selector is now drawn at an exact width so the layout can reserve its space.
 
-- **Endless style mix** — (2026-12-11, build 142) Ambient gains direct routes from Kosmic and Motorik, and Motorik returns mostly to Kosmic. Long-run mix is now about Ambient 24 / Chill 21 / Kosmic 31 / Motorik 24 (was 21 / 27 / 28 / 24). `decideNextStyle`; table in docs/continuous-play.md.
+- **Endless style mix** — (2026-12-11, build 142) Ambient gains direct routes from Kosmic and Motorik, and Motorik returns mostly to Kosmic. Kosmic songs end sooner and Ambient songs run longer. Long-run mix, before and after: Ambient 21 to 26, Chill 27 to 20, Kosmic 28 to 28, Motorik 24 to 25. `decideNextStyle`; table in docs/continuous-play.md.
 
 ## V 3.5 (Build 141)
 
