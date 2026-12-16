@@ -4,6 +4,8 @@
 
 **Ambient Zen gains the Tomba Drone.**
 
+- **Kosmic bass evolves like Motorik's** — (2026-12-16, build 142) Three Kosmic bass rules, BoC loop (KOS-BASS-016), Loscil sub-bass pulse (KOS-BASS-013) and Crawling Walk (KOS-BASS-009), repeated one figure for most of a song. They now take a different variant every 8 bars, as the Motorik bass rules do, and each change logs Bass pattern evolving. All three are starred for testing.
+
 - **Ambient Zen Tomba Drone** — (2026-12-09, build 142) A new Zen rule, AMB-PADS-017, after TOMBA-1, Pour Over's evolving drone. About a quarter of Ambient songs (45% of Zen) play a single track, Pads: five held parts in open fifths that follow the chord walk with slow 20-second morphs, and now and then one part is traded for another tone of the chord, inside a long echo and a slow filter sweep. Evolve drifts the drone to a neighbour chord, then brings it home with a new pad colour, a filter tide marking each join. Plan: docs/Ambient-Zen-plan.md, section 17.
 
 - **Tomba pass 2 tide leads its join** — (2026-12-09, build 142) On a Tomba song, Evolve's tide out now starts 3 bars before pass 2 instead of on it, so the filter is darkest as the Pads colour swaps and reopens onto the new pass. Pass 1's tide in stays on its join. The log line moves to the tide's own bar.

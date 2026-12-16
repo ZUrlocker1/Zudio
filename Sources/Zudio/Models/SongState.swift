@@ -15,6 +15,8 @@ struct GenerationLogEntry: Sendable {
     static let testingMarkedRules: Set<String> = [
         // Ambient Zen Tomba Drone (2026-12-09), docs/Ambient-Zen-plan.md section 17.
         "AMB-PADS-017",
+        // Kosmic bass rules 016, 013 and 009 evolve every 8 bars (2026-12-16).
+        "KOS-BASS-016", "KOS-BASS-013", "KOS-BASS-009",
         "MOT-LD1-001", "MOT-LD1-002", "MOT-LD1-003", "MOT-LD1-006",
         "MOT-LD1-007", "MOT-LD1-008", "MOT-LD1-031",
         "MOT-LD2-001", "MOT-LD2-002", "MOT-LD2-003", "MOT-LD2-004", "MOT-LD2-006",

@@ -441,8 +441,7 @@ A short repeating melodic cell in the Boards of Canada tradition. BoC bass lines
   - In Dorian: e.g. G → A → G → D — the 2nd gives a lifted, nostalgic quality
   - The 5th on beat 4 is a mild cadential marker that lands just before the next bar's root
 - Each note: duration 4 steps (quarter note), velocity 85–95, relatively flat
-- The cell repeats identically for 4 bars
-- Bar 5 onward: **fresh 30% roll every 4-bar cycle** — one note in the cell may shift, either the 2nd → 3rd (one step warmer) or the 5th → 4th (one step more suspended). The shift holds for the next 4 bars, then a new roll determines whether it shifts again or reverts. Cell can drift gradually or stay static depending on how rolls land.
+- Evolution (2026-12-16): the first 8-bar cycle plays the plain cell; each later 8-bar cycle takes a variant different from the last, held 8 bars. Variants: 4th on beat 4; 5th an octave lower; 2nd moved to the "and" of beat 2 with the root held longer; root held through beats 1 and 2 with the 2nd resting. The plain cell returns 20% of the time. Each change is annotated as the bass pattern evolving. This replaces the 30% one-note roll per 4-bar window, which left 76-bar songs with one change.
 - Variation (B sections): add a passing 4th or b3 as a 5th event on step 14 (one 16th before the bar end) as a brief approach note into the next bar's root
 - Register: MIDI 40–55
 - Blocks dual-layer (KOS-BASS-006) — the rhythmic regularity doesn't need additional staccato layer
@@ -973,3 +972,5 @@ Chill Blues (V1.4), Motorik Noir (V1.6), and Ambient Piano (V1.5) all establish 
 - `displayStyleName` returns the sub-style name in the UI
 
 Kosmic Drift follows this exact pattern.
+
+*2026-12-16: KOS-BASS-013 and KOS-BASS-009 take the same 8-bar variant cycle as KOS-BASS-016 (variants listed in docs/change-log.md).*

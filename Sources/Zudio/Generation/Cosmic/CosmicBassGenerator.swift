@@ -161,12 +161,12 @@ struct KosmicBassGenerator {
         var moroder4WinIdx = -1
         var modorerGates   = [Bool](repeating: true, count: 8)
 
-        // KOS-BASS-016: BoC Loop — cell chosen once per song, tracked across 4-bar windows
+        // KOS-BASS-016: BoC Loop — cell chosen once per song, evolves every 8 bars
         // Cell is an array of (scaleInterval, velocity) pairs; one note per beat.
-        // shiftIdx: which cell index is currently shifted (-1 = none); changes per 4-bar roll.
+        // shiftIdx: the current 8-bar cycle's variant, see bocLoopBar.
         var boc016Cell: [(Int, UInt8)] = []   // (semitone offset from root, velocity)
-        var boc016ShiftIdx  = -1
-        var boc016LastWin   = -4
+        var boc016ShiftIdx  = 0   // evolution variant: 0 plain, 1 fourth, 2 low fifth, 3 syncopated 2nd, 4 held root
+        var boc016LastWin   = -1
 
         // KOS-BASS-014: evolution window (rolls every 8 bars)
         var smooth014VarType = 0
@@ -517,15 +517,25 @@ struct KosmicBassGenerator {
                 }
             }
 
-            // KOS-BASS-016: roll fresh cell shift every 4-bar window
-            if ruleID == "KOS-BASS-016" {
-                let win = bar / 4
+            // KOS-BASS-016, 013 and 009: the figure evolves every 8 bars. The first 8-bar cycle of the song plays the
+            // plain cell; every cycle after takes a variant different from the one before (the plain
+            // cell comes back about one cycle in five), held for the 8 bars. A change in a body bar is
+            // annotated as the bass pattern evolving. Zack, 2026-12-16: one note of change in 76 bars
+            // was boring.
+            if ruleID == "KOS-BASS-016" || ruleID == "KOS-BASS-013" || ruleID == "KOS-BASS-009" {
+                let win = bar / 8
                 if win != boc016LastWin {
                     boc016LastWin = win
-                    if rng.nextDouble() < 0.30 {
-                        boc016ShiftIdx = rng.nextInt(upperBound: boc016Cell.count)
-                    } else {
-                        boc016ShiftIdx = -1
+                    let previous = boc016ShiftIdx
+                    if win >= 1 {
+                        var next = previous
+                        while next == previous {
+                            next = rng.nextDouble() < 0.20 ? 0 : 1 + rng.nextInt(upperBound: 4)
+                        }
+                        boc016ShiftIdx = next
+                        if next != previous, section.label != .intro, section.label != .outro {
+                            bassEvolutionBars.append(bar)
+                        }
                     }
                 }
             }
@@ -966,7 +976,8 @@ struct KosmicBassGenerator {
                                                   rng: &rng, totalBars: totalBars, isBody: false)
         case "KOS-BASS-008": return hallogalloLockBar(barStart: barStart, bar: bar, entry: entry,
                                                        frame: frame, useVariation: useVariation)
-        case "KOS-BASS-009": return crawlingWalkBar(barStart: barStart, bar: bar, entry: entry, frame: frame)
+        case "KOS-BASS-009": return crawlingWalkBar(barStart: barStart, bar: bar, entry: entry, frame: frame,
+                                                  variant: boc016ShiftIdx)
         case "KOS-BASS-010": return moroderPulseBar(barStart: barStart, entry: entry, frame: frame,
                                                      useVariation: useVariation, gates: modorerGates)
         case "KOS-BASS-011": return kraftwerkAutobahnBar(barStart: barStart, bar: bar, entry: entry,
@@ -978,7 +989,7 @@ struct KosmicBassGenerator {
                                                      useVariation: useVariation, rng: &rng)
         case "KOS-BASS-013": return loscilSubBassPulseBar(barStart: barStart, bar: bar, entry: entry,
                                                            frame: frame, useVariation: useVariation,
-                                                           rng: &rng)
+                                                           rng: &rng, variant: boc016ShiftIdx)
         case "KOS-BASS-014": return smoothArpeggioBar(barStart: barStart, bar: bar, entry: entry,
                                                        frame: frame, velBase: driftVelocityBase,
                                                        useVariation: useVariation, varType: smooth014VarType)
@@ -986,7 +997,7 @@ struct KosmicBassGenerator {
                                                     frame: frame, velBase: driftVelocityBase,
                                                     useVariation: useVariation, varType: drift015VarType, rng: &rng)
         case "KOS-BASS-016": return bocLoopBar(barStart: barStart, bar: bar, entry: entry,
-                                               frame: frame, cell: boc016Cell, shiftIdx: boc016ShiftIdx)
+                                               frame: frame, cell: boc016Cell, variant: boc016ShiftIdx)
         case "KOS-BASS-017": return fourBarHoldBar(barStart: barStart, bar: bar, entry: entry,
                                                     frame: frame, velBase: driftVelocityBase)
         default:
@@ -1346,8 +1357,14 @@ struct KosmicBassGenerator {
     // Bar 1: root long → fifth at beat 2.75 → semitone approach at bar end (brief pickup)
     // Bar 2: root rearticulated short → root again → fifth holds the rest of bar
 
+    // Evolution (2026-12-16): every 8 bars the loop takes a variant, held for the 8 bars:
+    //   1  breath: bar A drops its approach pickup
+    //   2  late fifth: both bars play the fifth later
+    //   3  swapped: the two bars change places
+    //   4  pickup every bar: bar B plays bar A
     private static func crawlingWalkBar(
-        barStart: Int, bar: Int, entry: TonalGovernanceEntry, frame: GlobalMusicalFrame
+        barStart: Int, bar: Int, entry: TonalGovernanceEntry, frame: GlobalMusicalFrame,
+        variant: Int = 0
     ) -> [MIDIEvent] {
         let keyST   = keySemitone(frame.key)
         let rootPC  = (keyST + degreeSemitone(entry.chordWindow.chordRoot)) % 12
@@ -1360,17 +1377,24 @@ struct KosmicBassGenerator {
         let fifth    = UInt8(clampToRegister(36 + fifthPC,    low: 40, high: 55))
         let approach = UInt8(clampToRegister(36 + approachPC, low: 40, high: 55))
 
-        if bar % 2 == 0 {
-            return [
-                MIDIEvent(stepIndex: barStart,      note: root,     velocity: 85, durationSteps: 7),
-                MIDIEvent(stepIndex: barStart + 10, note: fifth,    velocity: 70, durationSteps: 3),
-                MIDIEvent(stepIndex: barStart + 15, note: approach, velocity: 58, durationSteps: 1),
+        let playA = variant == 4 ? true : (variant == 3 ? bar % 2 == 1 : bar % 2 == 0)
+        if playA {
+            var evs = [
+                MIDIEvent(stepIndex: barStart, note: root, velocity: 85, durationSteps: variant == 2 ? 9 : 7),
+                MIDIEvent(stepIndex: barStart + (variant == 2 ? 12 : 10), note: fifth, velocity: 70,
+                          durationSteps: variant == 2 ? 3 : 3),
             ]
+            if variant != 1 {
+                evs.append(MIDIEvent(stepIndex: barStart + 15, note: approach, velocity: 58, durationSteps: 1))
+            }
+            return evs
         } else {
+            let fifthStep = variant == 2 ? 10 : 8
             return [
                 MIDIEvent(stepIndex: barStart,     note: root,  velocity: 85, durationSteps: 3),
                 MIDIEvent(stepIndex: barStart + 6, note: root,  velocity: 72, durationSteps: 2),
-                MIDIEvent(stepIndex: barStart + 8, note: fifth, velocity: 80, durationSteps: 6),
+                MIDIEvent(stepIndex: barStart + fifthStep, note: fifth, velocity: 80,
+                          durationSteps: 16 - fifthStep - 2),
             ]
         }
     }
@@ -1705,7 +1729,7 @@ struct KosmicBassGenerator {
     private static func loscilSubBassPulseBar(
         barStart: Int, bar: Int,
         entry: TonalGovernanceEntry, frame: GlobalMusicalFrame,
-        useVariation: Bool, rng: inout SeededRNG
+        useVariation: Bool, rng: inout SeededRNG, variant: Int = 0
     ) -> [MIDIEvent] {
         let rootPC = (keySemitone(frame.key) + degreeSemitone(entry.chordWindow.chordRoot)) % 12
         // Sub-bass register: MIDI 28–43
@@ -1716,19 +1740,51 @@ struct KosmicBassGenerator {
 
         // Doublet pulse: beat 1 primary hit
         let vel1 = UInt8(48 + rng.nextInt(upperBound: 15))  // 48–62
+        let vel2 = UInt8(max(20, Int(vel1) - 12 - rng.nextInt(upperBound: 8)))
+        let b3vel = UInt8(36 + rng.nextInt(upperBound: 12))
+        let coin = rng.nextDouble()   // drawn every bar, so the draw count does not depend on the variant
+
+        // Evolution (2026-12-16), a variant per 8-bar cycle:
+        //   1  the fifth on beat 3, every bar
+        //   2  the octave on beat 3, every bar
+        //   3  the second pulse of the doublet moves to the "and" of beat 2
+        //   4  one long root, no doublet and no beat-3 note
+        switch variant {
+        case 1:
+            let fifth = clampToRegister(subRoot + 7, low: 28, high: 43)
+            evs.append(MIDIEvent(stepIndex: barStart, note: UInt8(subRoot), velocity: vel1, durationSteps: 3))
+            evs.append(MIDIEvent(stepIndex: barStart + 2, note: UInt8(subRoot), velocity: vel2, durationSteps: 2))
+            evs.append(MIDIEvent(stepIndex: barStart + 8, note: UInt8(fifth), velocity: b3vel, durationSteps: 3))
+            return evs
+        case 2:
+            evs.append(MIDIEvent(stepIndex: barStart, note: UInt8(subRoot), velocity: vel1, durationSteps: 3))
+            evs.append(MIDIEvent(stepIndex: barStart + 2, note: UInt8(subRoot), velocity: vel2, durationSteps: 2))
+            evs.append(MIDIEvent(stepIndex: barStart + 8, note: UInt8(upOct), velocity: b3vel, durationSteps: 3))
+            return evs
+        case 3:
+            evs.append(MIDIEvent(stepIndex: barStart, note: UInt8(subRoot), velocity: vel1, durationSteps: 3))
+            evs.append(MIDIEvent(stepIndex: barStart + 6, note: UInt8(subRoot), velocity: vel2, durationSteps: 2))
+            if coin < 0.50 {
+                evs.append(MIDIEvent(stepIndex: barStart + 8, note: UInt8(subRoot),
+                                     velocity: UInt8(32 + Int(b3vel) % 14), durationSteps: 2))
+            }
+            return evs
+        case 4:
+            return [MIDIEvent(stepIndex: barStart, note: UInt8(subRoot), velocity: vel1, durationSteps: 12)]
+        default: break
+        }
         evs.append(MIDIEvent(stepIndex: barStart, note: UInt8(subRoot), velocity: vel1, durationSteps: 3))
         // Secondary repeat 2 steps later — quieter, gives the "pulse" feel
-        let vel2 = UInt8(max(20, Int(vel1) - 12 - rng.nextInt(upperBound: 8)))
         evs.append(MIDIEvent(stepIndex: barStart + 2, note: UInt8(subRoot), velocity: vel2, durationSteps: 2))
 
         if useVariation {
             // Octave-up note on beat 3 — momentary brightness every variation window
             evs.append(MIDIEvent(stepIndex: barStart + 8, note: UInt8(upOct),
-                                 velocity: UInt8(38 + rng.nextInt(upperBound: 12)), durationSteps: 2))
-        } else if rng.nextDouble() < 0.50 {
+                                 velocity: UInt8(38 + Int(b3vel) % 12), durationSteps: 2))
+        } else if coin < 0.50 {
             // Optional beat-3 sub-bass note (50% chance) — maintains pulse without being rigid
             evs.append(MIDIEvent(stepIndex: barStart + 8, note: UInt8(subRoot),
-                                 velocity: UInt8(32 + rng.nextInt(upperBound: 14)), durationSteps: 2))
+                                 velocity: UInt8(32 + Int(b3vel) % 14), durationSteps: 2))
         }
         return evs
     }
@@ -1875,7 +1931,7 @@ struct KosmicBassGenerator {
     private static func bocLoopBar(
         barStart: Int, bar: Int,
         entry: TonalGovernanceEntry, frame: GlobalMusicalFrame,
-        cell: [(Int, UInt8)], shiftIdx: Int
+        cell: [(Int, UInt8)], variant: Int
     ) -> [MIDIEvent] {
         guard !cell.isEmpty else { return [] }
         let root = bassRoot(entry: entry, frame: frame)
@@ -1885,17 +1941,28 @@ struct KosmicBassGenerator {
         let third = keyThirdAbove(Int(root), scalePCs: frame.scalePCs)
         let takeThird = third == 3 && entry.chordWindow.chordType != .sus2
 
-        return cell.enumerated().map { (i, pair) in
+        // Evolution variants, one per 8-bar cycle (variant 0 is the plain cell):
+        //   1  beat 4 falls to the 4th, the suspended turn
+        //   2  beat 4's 5th drops an octave, a deeper cadence
+        //   3  the 2nd moves to the "and" of beat 2, the root before it held longer
+        //   4  the root holds through beats 1 and 2, the 2nd rests
+        return cell.enumerated().compactMap { (i, pair) in
             var (semitones, vel) = pair
             if semitones == 2 && takeThird { semitones = 3 }
-            // Apply shift: note at shiftIdx moves up or down (2nd→3rd or 5th→4th). Where the 2nd
-            // already took the minor 3rd it stays.
-            if i == shiftIdx {
-                semitones = semitones == 2 ? third : (semitones == 7 ? 5 : semitones)
+            var step = i * 4
+            var dur = 4
+            switch (variant, i) {
+            case (1, 3): semitones = 5
+            case (2, 3): semitones -= 12
+            case (3, 0): dur = 6
+            case (3, 1): step = 6; dur = 2
+            case (4, 0): dur = 8
+            case (4, 1): return nil
+            default: break
             }
             let note = UInt8(clampToRegister(Int(root) + semitones, low: 38, high: 55))
-            return MIDIEvent(stepIndex: barStart + i * 4, note: note,
-                             velocity: vel, durationSteps: 4)
+            return MIDIEvent(stepIndex: barStart + step, note: note,
+                             velocity: vel, durationSteps: dur)
         }
     }
 
