@@ -459,6 +459,7 @@ final class PlaybackEngine: ObservableObject {
         #endif
         #if os(macOS)
         lastOutputName = Self.defaultOutputName()
+        registerDefaultOutputListener()
         #endif
         registerAudioNotifications()
     }
@@ -481,6 +482,22 @@ final class PlaybackEngine: ObservableObject {
         return value as String
     }
     private var lastOutputName: String? = nil
+
+    /// Logs a Switch line whenever the system's default output device changes. Listening to CoreAudio
+    /// directly: the engine's configuration-change notification does not reliably fire for every switch.
+    private func registerDefaultOutputListener() {
+        var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultOutputDevice,
+                                                 mScope: kAudioObjectPropertyScopeGlobal,
+                                                 mElement: kAudioObjectPropertyElementMain)
+        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, .main) { [weak self] _, _ in
+            guard let self else { return }
+            let newName = Self.defaultOutputName()
+            if let newName, let old = self.lastOutputName, newName != old {
+                self.onRouteSwitch?("Switch from \(old) to \(newName)")
+            }
+            self.lastOutputName = newName ?? self.lastOutputName
+        }
+    }
     #endif
 
     private func registerAudioNotifications() {
