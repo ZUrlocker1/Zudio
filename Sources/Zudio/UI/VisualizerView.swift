@@ -59,7 +59,7 @@ struct VisualizerView: View {
 
     // Red flash when an ERROR is logged — jumps to full and fades out.
     @State private var errorFlashOpacity: Double = 0
-    // "Error - see log." toast in the bottom-left corner, shown 6.5s like "Visuals off".
+    // Error toast in the bottom-left corner ("Error - see log.", or "Bluetooth error: Restart Zudio."), shown 6.5s like "Visuals off".
     @State private var errorToastVisible = false
     @State private var errorToastGeneration = 0
 
@@ -81,7 +81,7 @@ struct VisualizerView: View {
                 }
             }
             .overlay(alignment: .bottomLeading) {
-                Text("Error - see log.")
+                Text(appState.errorToastText)
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(Color.red.opacity(0.90))
                     .padding(.horizontal, 14)

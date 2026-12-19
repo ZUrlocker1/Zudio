@@ -4,6 +4,9 @@
 
 import AVFoundation
 import AudioToolbox
+#if os(macOS)
+import CoreAudio
+#endif
 import Combine
 import QuartzCore
 
@@ -273,7 +276,14 @@ final class PlaybackEngine: ObservableObject {
     // instrument programs (route changes invalidate sampler soundbank buffers).
     var onAudioEngineRestarted: (() -> Void)? = nil
     // onEngineError: fired when engine.start() throws so AppState can log the failure.
-    var onEngineError: ((String) -> Void)? = nil
+    // The Bool is true when the output was Bluetooth, for the Visualizer message.
+    var onEngineError: ((String, Bool) -> Void)? = nil
+    // onRouteSwitch: the output device changed, e.g. "Switch from WH-1000XM5 to AirPods Pro".
+    var onRouteSwitch: ((String) -> Void)? = nil
+    #if os(iOS)
+    // Failed starts in a row. The first logs the session detail; repeats log one short line.
+    private var failedStartStreak = 0
+    #endif
     // onEngineRecovered: fired when the first engine.start() failed but the retry worked.
     var onEngineRecovered: ((String) -> Void)? = nil
     // onEngineDiagnostic: session state after every start attempt failed, logged beside the ERROR line.
@@ -447,8 +457,31 @@ final class PlaybackEngine: ObservableObject {
         #else
         startEngine()
         #endif
+        #if os(macOS)
+        lastOutputName = Self.defaultOutputName()
+        #endif
         registerAudioNotifications()
     }
+
+    #if os(macOS)
+    /// The default output device's name, read from CoreAudio; nil if it can't be read.
+    private static func defaultOutputName() -> String? {
+        var deviceID = AudioObjectID(kAudioObjectUnknown)
+        var size = UInt32(MemoryLayout<AudioObjectID>.size)
+        var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultOutputDevice,
+                                                 mScope: kAudioObjectPropertyScopeGlobal,
+                                                 mElement: kAudioObjectPropertyElementMain)
+        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &deviceID) == noErr,
+              deviceID != kAudioObjectUnknown else { return nil }
+        var name: Unmanaged<CFString>?
+        size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
+        address.mSelector = kAudioObjectPropertyName
+        guard AudioObjectGetPropertyData(deviceID, &address, 0, nil, &size, &name) == noErr,
+              let value = name?.takeRetainedValue() else { return nil }
+        return value as String
+    }
+    private var lastOutputName: String? = nil
+    #endif
 
     private func registerAudioNotifications() {
         // AVAudioEngineConfigurationChange fires on both Mac and iOS when the hardware
@@ -460,6 +493,15 @@ final class PlaybackEngine: ObservableObject {
             queue: .main
         ) { [weak self] _ in
             guard let self else { return }
+            #if os(macOS)
+            // Name the output change before the restart logs, as the iOS route-change handler does.
+            // A config change with the same output (a sample rate change) logs no Switch line.
+            let newName = Self.defaultOutputName()
+            if let newName, let old = self.lastOutputName, newName != old {
+                self.onRouteSwitch?("Switch from \(old) to \(newName)")
+            }
+            self.lastOutputName = newName ?? self.lastOutputName
+            #endif
             self.restartAudio()
         }
 
@@ -510,6 +552,12 @@ final class PlaybackEngine: ObservableObject {
                   let reasonVal = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
                   let reason = AVAudioSession.RouteChangeReason(rawValue: reasonVal)
             else { return }
+            // Log a change of output device by name, so a later -50 can be tied to a headset handoff.
+            // Changes that keep the same output write nothing.
+            let previous = note.userInfo?[AVAudioSessionRouteChangePreviousRouteKey] as? AVAudioSessionRouteDescription
+            let oldName = previous?.outputs.first?.portName ?? "none"
+            let newName = AVAudioSession.sharedInstance().currentRoute.outputs.first?.portName ?? "none"
+            if oldName != newName { self.onRouteSwitch?("Switch from \(oldName) to \(newName)") }
             switch reason {
             case .oldDeviceUnavailable:
                 // Headphones pulled — stop scheduler (don't touch session, restartAudio re-arms it)
@@ -3574,17 +3622,16 @@ final class PlaybackEngine: ObservableObject {
         }
     }
 
-    /// One short line for the log: the session's sample rate, current output and activation result,
-    /// the engine's own output and mixer rates (a mismatch with the session means a stale engine),
-    /// whether another app is playing, and how many start attempts were made.
-    private func sessionSummary(activateError: NSError?, tries: Int) -> String {
+    /// One short line for the log: the current output and the session's sample rate, the engine's
+    /// own output rate (0 Hz while the session has a rate means a stale engine), the activation
+    /// result and whether another app is playing.
+    private func sessionSummary(activateError: NSError?) -> String {
         let session = AVAudioSession.sharedInstance()
-        let out = session.currentRoute.outputs.first?.portType.rawValue ?? "none"
+        let out = session.currentRoute.outputs.first?.portName ?? "No output"
         let act = activateError.map { "activate \($0.code)" } ?? "activate ok"
         let engineOut = Int(engine.outputNode.outputFormat(forBus: 0).sampleRate)
-        let mixerOut = Int(engine.mainMixerNode.outputFormat(forBus: 0).sampleRate)
         let other = session.isOtherAudioPlaying ? "yes" : "no"
-        return "Session \(Int(session.sampleRate)) Hz, out \(out), \(act), engine out \(engineOut) Hz, mixer \(mixerOut) Hz, other audio \(other), \(tries) tries"
+        return "\(out) at \(Int(session.sampleRate)) Hz, engine \(engineOut) Hz, \(act), other audio \(other)"
     }
     #endif
 
@@ -3599,7 +3646,13 @@ final class PlaybackEngine: ObservableObject {
         try? AVAudioSession.sharedInstance().setPreferredIOBufferDuration(0.023)
         var activateError = activateSession()
         #endif
-        do { try engine.start(); return true }
+        do {
+            try engine.start()
+            #if os(iOS)
+            failedStartStreak = 0
+            #endif
+            return true
+        }
         catch {
             var lastError = error as NSError
             #if os(iOS)
@@ -3634,22 +3687,30 @@ final class PlaybackEngine: ObservableObject {
                     try engine.start()
                     let what = rebuild ? "rebuilt" : "restarted"
                     onEngineRecovered?("Audio engine \(what) after error \(firstCode), try \(tries)")
+                    failedStartStreak = 0
                     return true
                 } catch { lastError = error as NSError }
             }
-            let detail = sessionSummary(activateError: activateError, tries: tries)
-            print(detail)
-            onEngineDiagnostic?(detail)
-            // The route is stated as a fact; -50 is a generic parameter error, so it is not called a cause.
-            let route = outputIsBluetooth() ? ", Bluetooth out" : ""
-            let msg = "Audio engine fail (\(lastError.code)\(route))"
-            print(msg)
-            onEngineError?(msg)
+            failedStartStreak += 1
+            let bluetooth = outputIsBluetooth()
+            if failedStartStreak == 1 {
+                let detail = sessionSummary(activateError: activateError)
+                print(detail)
+                onEngineDiagnostic?(detail)
+                // The route is stated as a fact; -50 is a generic parameter error, so it is not called a cause.
+                let route = bluetooth ? ", Bluetooth out" : ""
+                let msg = "Audio engine fail (\(lastError.code)\(route))"
+                print(msg)
+                onEngineError?(msg, bluetooth)
+            } else {
+                // The detail is already in the log above; a repeat only says it is still stuck.
+                onEngineError?("Audio still stuck (press \(failedStartStreak))", bluetooth)
+            }
             return false
             #else
             let msg = "Audio engine fail (\(lastError.code))"
             print(msg)
-            onEngineError?(msg)
+            onEngineError?(msg, false)
             return false
             #endif
         }

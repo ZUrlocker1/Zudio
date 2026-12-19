@@ -50,6 +50,10 @@ final class AppState: ObservableObject {
     @Published var statusLogVersion: Int = 0
     /// Bumped whenever an ERROR entry is logged; VisualizerView flashes red on each change.
     @Published var errorFlashToken: Int = 0
+    /// The Visualizer's red toast text for the latest ERROR; an engine failure sets its own.
+    @Published var errorToastText = "Error - see log."
+    private var pendingErrorToast: String? = nil
+    private var lastRouteSwitchLogged = Date.distantPast
 
     // Font size offset for the generation log — adjusted by +/- hotkeys.
     // 0 = default (12pt macOS, 12pt mini iOS, 14pt other iOS). Clamped to [-4, +8].
@@ -1481,14 +1485,18 @@ final class AppState: ObservableObject {
         playback.onAudioEngineRestarted = { [weak self] in
             guard let self else { return }
             self.applyCurrentInstrumentsToPlayback(logInstruments: false)
-            self.appendToLog([GenerationLogEntry(
-                tag: "Audio",
-                description: "New device — reloading",
-                isTitle: false)])
+            // A Switch line (written just before) already says the device changed; skip the repeat.
+            if Date().timeIntervalSince(self.lastRouteSwitchLogged) > 2 {
+                self.appendToLog([GenerationLogEntry(
+                    tag: "Audio",
+                    description: "New device — reloading",
+                    isTitle: false)])
+            }
         }
         // Surface engine start failures to the generation log.
-        playback.onEngineError = { [weak self] msg in
+        playback.onEngineError = { [weak self] msg, bluetooth in
             guard let self else { return }
+            self.pendingErrorToast = bluetooth ? "Bluetooth error: Restart Zudio." : "Audio error: Restart Zudio."
             self.appendToLog([GenerationLogEntry(tag: "ERROR", description: msg, isTitle: false)])
         }
         // A start failure that the retry fixed: logged green so a recovery is visible.
@@ -1497,6 +1505,11 @@ final class AppState: ObservableObject {
         }
         // Session state when every start attempt failed, so a field report shows which cause it was.
         playback.onEngineDiagnostic = { [weak self] msg in
+            self?.appendToLog([GenerationLogEntry(tag: "Audio", description: msg, isTitle: false)])
+        }
+        // Output device changes by name, so a later engine failure can be tied to a headset handoff.
+        playback.onRouteSwitch = { [weak self] msg in
+            self?.lastRouteSwitchLogged = Date()
             self?.appendToLog([GenerationLogEntry(tag: "Audio", description: msg, isTitle: false)])
         }
         // Log missing SF2 patches so stripped presets are visible in the generation log.
@@ -1577,7 +1590,11 @@ final class AppState: ObservableObject {
             statusLog.removeFirst(statusLog.count - 400)
         }
         statusLogVersion += 1
-        if entries.contains(where: { $0.tag == "ERROR" }) { errorFlashToken += 1 }
+        if entries.contains(where: { $0.tag == "ERROR" }) {
+            errorToastText = pendingErrorToast ?? "Error - see log."
+            pendingErrorToast = nil
+            errorFlashToken += 1
+        }
     }
 
     /// Appends a blank separator (if the log isn't empty) followed by the generation log entries.
