@@ -793,7 +793,7 @@ struct AmbientZenTombaTitleGenerator {
         "Plateaux of Drone",     // The Plateaux of Mirror
         "Lux Drone",             // Lux
         "Oat Milk Tone",        // Small Craft on a Milk Sea
-        "Dunwich Drone",         // Dunwich Beach, Autumn, 1960
+        "Alias Smith & Drones",
         "Drone 2½",              // Ambient 1
         "Another Green Drone",   // Another Green World
         "Drone Giovanni",
