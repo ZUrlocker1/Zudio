@@ -702,6 +702,7 @@ final class AppState: ObservableObject {
         (kTrackTexture, .motorik, 0), // Fifths Lead      patch 86
         (kTrackTexture, .motorik, 6), // Interference     patch 11127
         (kTrackTexture, .kosmic,  3), // FX Echoes        patch 102  (index shifted: FX Atmosphere removed)
+        (kTrackTexture, .kosmic,  9), // Shooting Star 2  patch 12126: Space only, never two songs running (Zack, 2026-12-26)
         (kTrackRhythm,  .kosmic,  6), // Synth Chime      patch 11098 (index shifted: Crystal Bells removed)
         (kTrackBass,    .kosmic,  7), // Warm Pad         patch 89
         (kTrackBass,    .motorik, 6), // Synth Bass 3     patch 8038
