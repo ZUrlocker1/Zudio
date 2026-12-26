@@ -198,7 +198,7 @@ struct AmbientTitleGenerator {
     // JMJ-style French concept words (parody of Oxygene, Equinoxe, etc.)
     private static let jmjConcepts = [
         "Oxydoze", "Nokturn", "Magnevibe", "Kronologie", "Morphique",
-        "Metamorphoze", "Electronoze", "Atmosphyre", "Crezendo",
+        "Metamorphoze", "Zpobon", "Atmosphyre", "Crezendo",
         "Cozmique", "Solstice", "Anthropique", "Lumineux", "Galactique",
         "Telephonie", "Zenith", "Isotrope", "Maladoxe", "Zut Alors"
     ]
