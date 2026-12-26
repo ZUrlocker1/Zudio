@@ -841,7 +841,7 @@ final class AppState: ObservableObject {
         // are on Zen's pads, so the pedal has neither.
         case (kTrackTexture, .ambient): return ["Strings","Bowed Glass","Choir Aahs","FX Atmosphere","Pad 3 Poly",
                                                 "Tonewheel","Synth Voice","Space Voice","Solar Swell"]
-        case (kTrackTexture, .kosmic):  return ["Pad 3 Poly","Fifths Lead","Solar Wind","FX Echoes","Rain","White Noise","Solar Wind 2","Starship","Interference"]
+        case (kTrackTexture, .kosmic):  return ["Pad 3 Poly","Fifths Lead","Solar Wind","FX Echoes","Rain","White Noise","Solar Wind 2","Starship","Interference","Shooting Star 2","Space Voice"]
         case (kTrackTexture, .motorik): return ["Fifths Lead","Halo Pad","Warm Pad","FX Atmosphere","FX Echoes",
                                                 "Solar Wind","Interference","Guitar Fdbk","Metal Pad","Ice Rain","Mystery Pad"]
         case (kTrackTexture, _):        return ["Fifths Lead","Halo Pad","Warm Pad","FX Atmosphere","FX Echoes"]
@@ -906,7 +906,7 @@ final class AppState: ObservableObject {
         case (kTrackRhythm, _):        return [28, 39, 29]
         case (kTrackTexture, .chill):  return [240, 241, 251, 242, 243, 245, 250]
         case (kTrackTexture, .ambient):return [49, 92, 52, 99, 90, 16, 54, 91, 14088]   // + Zen: Tonewheel, Synth Voice, Space Voice, Solar Wind Swell
-        case (kTrackTexture, .kosmic): return [90, 86, 11089, 102, 96, 12122, 12089, 8125, 11127]  // + Rain, + Space: White Noise Wave, Solar Wind 2, Starship, Interference
+        case (kTrackTexture, .kosmic): return [90, 86, 11089, 102, 96, 12122, 12089, 8125, 11127, 12126, 91]  // + Rain, + Space: White Noise Wave, Solar Wind 2, Starship, Interference, Shooting Star 2 (a whistle built for Zudio.sf2; the original 12127 is white noise through this sampler), Space Voice
         case (kTrackTexture, .motorik): return [86, 94, 89, 99, 102, 11089, 11127, 8031, 93, 96, 11096]
         case (kTrackTexture, _):       return [86, 94, 89, 99, 102]
         case (kTrackBass, .chill):     return [35, 32, 33]
@@ -2189,6 +2189,9 @@ final class AppState: ObservableObject {
             if let song = songState, playback.currentStep >= (song.frame.totalBars - 1) * 16 {
                 playback.seek(toStep: 0)
                 visibleBarOffset = 0
+                // Re-arm the log pointer, as seekTo(step:) does. It still held the song's last
+                // step, so the replay streamed none of its bar lines (every style).
+                lastEmittedStep = -1
             }
             playback.kosmicStyle  = selectedStyle == .kosmic
             playback.motorikStyle = selectedStyle == .motorik
@@ -2893,9 +2896,10 @@ final class AppState: ObservableObject {
                 // Moog, Synth Bass 3, Fretless Bass, Synth Bass 101, Mean Saw Bass (the last two
                 // are on audition, Zack 2026-11-07)
                 case kTrackBass:    return [0, 4, 8, 9, 10]
-                // White Noise Wave, Solar Wind, Solar Wind 2, Starship, Interference, 20% each:
+                // White Noise Wave, Solar Wind, Solar Wind 2, Starship, Interference, Shooting Star 2 and
+                // Space Voice, equal weights (the last two added 2026-12-26 for a sparkle and a voice):
                 // KOS-TEXT-005 needs a noise or wind source for its swell
-                case kTrackTexture: return [5, 2, 6, 7, 8]
+                case kTrackTexture: return [5, 2, 6, 7, 8, 9, 10]
                 // 808 Kit 50%, Machine Kit 25%, Dance Drums 25%: the Machine Kit and Dance Drums
                 // synth toms bloop in the fills, the 808 remaps its toms (Zack, 2026-11-15)
                 case kTrackDrums:   return [0, 0, 1, 5]
@@ -4715,7 +4719,7 @@ final class AppState: ObservableObject {
             let parts = token.split(separator: ":", maxSplits: 1)
             guard parts.count == 2,
                   let trackIndex = shortNames.firstIndex(of: String(parts[0])),
-                  trackIndex != kTrackTexture,                 // texture is a name, not a program
+                  trackIndex != kTrackTexture || state.style == .kosmic,   // Chill and Ambient texture is a name, not a program; Kosmic's is a patch
                   let program = Int(parts[1]) else { continue }
             let pool = instrumentPoolPrograms(trackIndex: trackIndex, style: state.style, isChillSoho: isSoho)
             if let idx = pool.firstIndex(of: program) { result[trackIndex] = idx }

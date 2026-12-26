@@ -1629,6 +1629,8 @@ final class PlaybackEngine: ObservableObject {
                 vol = 1.5    // Solar Wind 2 samples run about half as loud as Solar Wind's; measured, then raised
             } else if trackIndex == kTrackTexture && kosmicStyle && program == 8125 {
                 vol = 0.8    // Starship runs hot at the default Texture gain — measured at about 1.7x White Noise Wave
+            } else if trackIndex == kTrackTexture && kosmicStyle && program == 12126 {
+                vol = 1.0    // Shooting Star 2 (Space Texture) a bit loud and uneven at the 1.4 Texture default, about 3 dB lower (Zack, 2026-12-26); by ear
             } else if trackIndex == kTrackTexture && kosmicStyle && program == 102 {
                 vol = 0.50   // FX Echoes — pull back from general 1.4 Texture boost
             } else if trackIndex == kTrackBass && ambientMode && program == 14090 {
