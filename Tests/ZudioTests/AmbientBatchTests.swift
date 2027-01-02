@@ -44,8 +44,7 @@ struct AmbientBatchTests {
                                               forceAmbientPianoRule: pianoRule)
 
             let seedHex  = String(format: "%016llx", seed)
-            let filename = String(format: "ambient_%02d_%@_%@.MID", i, pianoRule, seedHex)
-            let midiURL  = dir.appendingPathComponent(filename)
+            let midiURL  = AudioFileExporter.incrementingURL(in: dir, base: AudioFileExporter.sanitizedName(song.title), ext: "MID")
 
             try MIDIFileExporter.export(song, to: midiURL)
             try SongLogExporter.export(song, midiURL: midiURL)
@@ -74,8 +73,7 @@ struct AmbientBatchTests {
             let song = SongGenerator.generate(seed: seed, style: .ambient,
                                               forceAmbientPianoRule: "AMB-PNO-003")
             let seedHex  = String(format: "%016llx", seed)
-            let filename = String(format: "pno003_%02d_%@.MID", i, seedHex)
-            let midiURL  = dir.appendingPathComponent(filename)
+            let midiURL  = AudioFileExporter.incrementingURL(in: dir, base: AudioFileExporter.sanitizedName(song.title), ext: "MID")
             try MIDIFileExporter.export(song, to: midiURL)
             try SongLogExporter.export(song, midiURL: midiURL)
             let keyMode = (song.frame.key + " " + song.frame.mode.rawValue)

@@ -43,8 +43,9 @@ struct SongLogExporter {
 
     private static var versionString: String {
         let info = Bundle.main.infoDictionary
-        let version = info?["CFBundleShortVersionString"] as? String ?? "?"
-        let build   = info?["CFBundleVersion"]            as? String ?? "?"
+        // Headless batch tests have no app bundle, so they say so instead of writing "? (?)".
+        guard let version = info?["CFBundleShortVersionString"] as? String,
+              let build   = info?["CFBundleVersion"]            as? String else { return "test batch" }
         return "\(version) (\(build))"
     }
 

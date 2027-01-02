@@ -34,6 +34,9 @@ extension AmbientLeadGenerator {
         // smaller peaks. p1Bar=1 ensures piano enters after at most 1 bar of silence.
         let arc          = KolnArc.draw(frame: frame, totalBars: totalBars, isEvolvePass: isEvolvePass,
                                         variation: arcVariation)
+        // Jazzy improv (the live wire) is settled first, so the left hand can loosen for it: 45% of
+        // Koln songs, 40+ bars, never an evolve pass.
+        let hasLive      = !isEvolvePass && totalBars >= 40 && rng.nextDouble() < 0.45
         let p1Bar        = 1
         let climaxBar    = arc.climaxBar
         let withdrawBar  = arc.withdrawBar
@@ -659,6 +662,25 @@ extension AmbientLeadGenerator {
             // inner voices under the melody.
             let melodySnap = events.filter { $0.note >= 55 }
             var prevBassNote: UInt8 = 0
+            // Open bars (2026-12-31): the only bars where the left hand may leave a long silence
+            // (bass on beat 1, then nothing or one late note), so a pause is a deliberate breath and
+            // not a dice roll repeated every few bars. 3 to 5 per song, at least 4 bars apart, in
+            // bars where the melody is also quiet for the second half. Every other bar always has a
+            // sounding note after beat 3, so its silence stays under a beat.
+            var openBars = Set<Int>()
+            do {
+                let target = 3 + rng.nextInt(upperBound: 3)
+                var cands = (2..<Swift.max(2, totalBars - 2)).filter { bar in
+                    if arc.vampBars?.contains(bar) == true { return false }
+                    let s0 = bar * 16 + 8, s1 = bar * 16 + 16
+                    return !melodySnap.contains { $0.stepIndex < s1 && $0.stepIndex + $0.durationSteps > s0 }
+                }
+                while openBars.count < target, !cands.isEmpty {
+                    let bar = cands.remove(at: rng.nextInt(upperBound: cands.count))
+                    if openBars.allSatisfy({ abs($0 - bar) >= 4 }) { openBars.insert(bar) }
+                }
+            }
+            var extraMisses = 0, lastPauseBar = -9
             for lhBar in 0..<totalBars {
                 let barStep = lhBar * 16
                 guard barStep < totalSteps else { break }
@@ -716,9 +738,9 @@ extension AmbientLeadGenerator {
                 // Inner voices are the bass note's own triad, kept under the melody (lhTones): 3rd and
                 // 5th on beat 2, 5th and root on beat 3 (a different inversion), the 3rd on beat 4.
                 // Where nothing fits under a low melody note, that beat rests.
-                // Beat 2 (step 4): 2-note chord stab — skip both beats 2+3 on ~20% of bars
-                // for Jarrett-style breathing space (just bass + optional beat 4).
-                let skipInner = rng.nextDouble() < 0.20
+                // Beat 2 (step 4): 2-note chord stab — skipped (with beat 3) only in the open bars,
+                // the song's few deliberate Jarrett-style breaths (just bass + optional beat 4).
+                let skipInner = openBars.contains(lhBar)
                 if !skipInner && barStep + 4 < totalSteps {
                     let cv    = pnoVel(30 + rng.nextInt(upperBound: 10))
                     let tones = lhTones(bass: bNote, scalePCs: scalePCs, low: 52, high: 67, target: 60,
@@ -729,7 +751,8 @@ extension AmbientLeadGenerator {
                     }
                 }
                 // Beat 3 (step 8): inner-voice repeat — 65% of bars.
-                if !skipInner && barStep + 8 < totalSteps && rng.nextDouble() < 0.65 {
+                let beat3Played = !skipInner && barStep + 8 < totalSteps && rng.nextDouble() < 0.65
+                if beat3Played {
                     let cv2   = pnoVel(26 + rng.nextInt(upperBound: 10))
                     let tones = lhTones(bass: bNote, scalePCs: scalePCs, low: 52, high: 67, target: 61,
                                         prefer: [2, 0, 1], count: 2, melody: melodySnap,
@@ -739,7 +762,22 @@ extension AmbientLeadGenerator {
                     }
                 }
                 // Beat 4 (step 12): single lighter note — breathing space (45% of bars).
-                if barStep + 12 < totalSteps, rng.nextDouble() < 0.45,
+                // Outside an open bar, beat 4 is 70% likely when beat 3 was not played (45% otherwise),
+                // so the fill is not predictable. A miss leaves a pause, so misses are budgeted: at
+                // most 4 per song (Zack: a few more hesitation spots are fine), and never in the bar
+                // after a pause.
+                let needsFill = !skipInner && !beat3Played
+                // Jazzy improv loosens it: 50% fill, up to 8 misses, and pauses may follow each other.
+                var beat4Play = rng.nextDouble() < (needsFill ? (hasLive ? 0.50 : 0.70) : 0.45)
+                if needsFill && !beat4Play {
+                    if extraMisses < (hasLive ? 8 : 4) && (hasLive || lastPauseBar != lhBar - 1) {
+                        extraMisses += 1
+                    } else {
+                        beat4Play = true
+                    }
+                }
+                if skipInner || (needsFill && !beat4Play) { lastPauseBar = lhBar }
+                if barStep + 12 < totalSteps, beat4Play,
                    let t = lhTones(bass: bNote, scalePCs: scalePCs, low: 52, high: 67, target: 62,
                                    prefer: [1, 2], count: 1, melody: melodySnap,
                                    start: barStep + 12, end: barStep + 16).first {
@@ -869,10 +907,8 @@ extension AmbientLeadGenerator {
 
         let trimmed = trimDissonances(events, totalSteps: totalSteps)
         // Log variant, settled once: "vamp" when the arc has the vamp, "jazzy improv" when the live
-        // wire plays. The live wire is drawn last, so a song without it is note for note what it was
-        // (Zack, 2026-11-24): 45% of Koln songs, 40+ bars, never an evolve pass.
+        // wire plays (drawn at the top of the function since 2027-01-01).
         let hasVamp = arc.vampBars != nil
-        let hasLive = !isEvolvePass && totalBars >= 40 && rng.nextDouble() < 0.45
         switch (hasVamp, hasLive) {
         case (true, true):   logVariant(AmbientPianoRule.Variant.kolnVampLive, of: .koln, in: &usedRuleIDs)
         case (true, false):  logVariant(AmbientPianoRule.Variant.kolnVamp, of: .koln, in: &usedRuleIDs)

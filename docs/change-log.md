@@ -1,5 +1,11 @@
 # Zudio Change Log
 
+## V 4.0 (Build 143)
+
+**Koln sounds less hesitant.** This is the final 4.0 build, as submitted to the App Store; build 142 was never released.
+
+- **Ambient Piano: Koln pauses are rarer and deliberate** — (2027-01-01, Zack: sounds really good) Some Koln songs sounded like a pianist who had lost the thread, because each bar's left hand rolled its own dice and went silent about every 6.5 bars. Now each song picks 3 to 5 open bars at least 4 bars apart, where the left hand may rest; every other bar usually keeps a note after beat 3 (a 70% chance, with at most 4 misses a song), so the fill stays unpredictable. Over 20 songs, pauses of a beat or more fell from 179 to about 100, at most 8 in a song. Jazzy improv songs loosen it: a 50% fill, up to 8 misses, and pauses may follow each other (median 7 pauses a song against 5). Melody, vamp and climax are unchanged.
+
 ## V 4.0 (Build 142)
 
 **Ambient Zen gains the Tomba Drone.**

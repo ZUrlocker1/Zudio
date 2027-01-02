@@ -21,7 +21,7 @@ This repository contains the macOS app source, implementation notes, and support
 
 Universal binary — runs natively on both Apple Silicon and Intel Macs. Download the DMG disk image file, open it, and drag Zudio to your Applications folder.
 
-**v4.0 (build 142, 2027-01-01) is the final 4.0 release. It adds the Ambient Zen Tomba Drone, a single evolving pad drone in about a quarter of Ambient songs, the Kosmic Space Texture sounds Shooting Star 2 and Space Voice, plus minor improvements and fixes.** v3.5 added a third substyle, **Ambient Zen**, a homage to Brian Eno's Music for Airports with breathing pads, a held drone, drifting bell loops and a slow journey of 7th chords. Ambient-Zen was inspired by Charles Vestal's AMB-1 firmware for the M-VAVE FM-1.
+**v4.0 (build 143, 2027-01-01) is the final 4.0 release. It adds the Ambient Zen Tomba Drone, a single evolving pad drone in about a quarter of Ambient songs, the Kosmic Space Texture sounds Shooting Star 2 and Space Voice, and a Koln Winter Arc left hand that pauses less often, plus minor improvements and fixes.** v3.5 added a third substyle, **Ambient Zen**, a homage to Brian Eno's Music for Airports with breathing pads, a held drone, drifting bell loops and a slow journey of 7th chords. Ambient-Zen was inspired by Charles Vestal's AMB-1 firmware for the M-VAVE FM-1.
 
 There are also numerous improvements to regular Ambient and Ambient Piano to make them more melodic. 
 
